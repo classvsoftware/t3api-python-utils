@@ -1260,7 +1260,7 @@ first with <a href="#picking-a-file"><code>t3.pick_file()</code></a> and pass th
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">t3</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"packages.jsonl"</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
 <p>Both return the <code>Path</code> they wrote, and create missing folders.</p>
-<p><strong><code>to_csv(rows, path=None, *, columns=None, strip_empty=False)</code></strong></p>
+<p><strong><code>to_csv(rows, path=None, *, columns=None, strip_empty=False, name=None)</code></strong></p>
 <ul>
 <li>Nested objects become dotted columns: <code>item.name</code>, <code>item.productCategoryName</code>.</li>
 <li>Lists are written as JSON text, so they can be parsed back.</li>
@@ -1273,7 +1273,13 @@ first with <a href="#picking-a-file"><code>t3.pick_file()</code></a> and pass th
 <li>The file is UTF-8 with a byte-order mark, so Excel on Windows opens it
   without garbling accents and symbols.</li>
 </ul>
-<p><strong><code>to_json(rows, path=None, *, lines=False)</code></strong></p>
+<p>The same flattening is available on its own as <code>t3.flatten(row)</code>, for
+example to write rows to CSV one at a time while streaming with
+<a href="../collections/"><code>iter_rows()</code></a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">t3</span><span class="o">.</span><span class="n">flatten</span><span class="p">({</span><span class="s2">"label"</span><span class="p">:</span> <span class="s2">"PKG-A"</span><span class="p">,</span> <span class="s2">"item"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Blue Dream"</span><span class="p">},</span> <span class="s2">"tags"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"a"</span><span class="p">]})</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="c1"># {"label": "PKG-A", "item.name": "Blue Dream", "tags": '["a"]'}</span>
+</code></pre></div>
+<p><strong><code>to_json(rows, path=None, *, lines=False, name=None)</code></strong></p>
 <ul>
 <li>Indented JSON, exactly as the API returned it (no flattening).</li>
 <li><code>lines=True</code> writes JSON Lines: one object per line, which is easier to
@@ -1281,23 +1287,52 @@ first with <a href="#picking-a-file"><code>t3.pick_file()</code></a> and pass th
 <li>It also accepts a single dict.</li>
 </ul>
 <p><strong>Default file names.</strong> Leave <code>path</code> out and the file goes in the current
-folder, named from the first row's data model and license plus the time, for
-example <code>MetrcPackage__LIC-00001__2026-11-23T14-05-09.csv</code>.</p>
+folder, named <code>&lt;data model&gt;__&lt;license&gt;__&lt;time&gt;</code>, for example
+<code>MetrcPackage__LIC-00001__2026-11-23T14-05-09.csv</code>:</p>
+<ul>
+<li>The data model is used when every row has the same <code>dataModel</code>. Otherwise,
+  or when the rows have none (license lists, search results), it's <code>rows</code>.</li>
+<li>The license is used when every row that has a <code>licenseNumber</code> has the same
+  one. Rows from several licenses give <code>multiple</code>. When no row has one, the
+  part is left out.</li>
+</ul>
+<p><code>name=</code> replaces the data model part, which helps for rows that have none:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">t3</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">client</span><span class="o">.</span><span class="n">licenses</span><span class="p">(),</span> <span class="s2">"output/"</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"licenses"</span><span class="p">)</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># output/licenses__multiple__2026-11-23T14-05-09.csv</span>
+</code></pre></div>
 <p><strong>A folder as the path.</strong> Pass a folder that exists, or a path ending in <code>/</code>,
 and the file gets the default name inside it. The folder is created if needed:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">t3</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"output/"</span><span class="p">)</span>      <span class="c1"># output/MetrcPackage__LIC-00001__2026-11-23T14-05-09.csv</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">t3</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"output/"</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">t3</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"output/"</span><span class="p">)</span>      <span class="c1"># output/MetrcPackage__LIC-00001__2026-11-23T14-05-09.csv</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">t3</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"output/"</span><span class="p">,</span> <span class="n">lines</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<p><code>name=</code> only shapes the default name, so a file path ignores it. A script can
+pass its <code>--output</code> value straight through, whether that's a folder or a file:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">t3</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">output</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"packages"</span><span class="p">)</span>   <span class="c1"># "output/" or "packages.csv"</span>
 </code></pre></div>
 <h2 id="reading-files-back">Reading files back<a class="headerlink" href="#reading-files-back" title="Permanent link">&para;</a></h2>
 <p><code>t3.read_rows()</code> reads JSON, JSON Lines, CSV or TSV into a list of dicts:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">rows</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">read_rows</span><span class="p">(</span><span class="s2">"packages.json"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">rows</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">read_rows</span><span class="p">(</span><span class="s2">"packages.json"</span><span class="p">)</span>
 </code></pre></div>
 <p>A JSON file holding a T3 response envelope (<code>{"data": [...], ...}</code>) gives you
-its <code>data</code>. Values read from CSV are strings.</p>
+its <code>data</code>. Values read from CSV are strings. Blank lines, and lines whose
+cells are all empty (<code>,,,</code>, which spreadsheets often leave at the end), are
+skipped.</p>
+<p>Each row is a <code>t3.Row</code>: a plain dict that also has a <code>line</code> attribute, the
+line it starts on in the file, counting from 1 as a text editor does. Use it
+in messages about the input:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">t3</span><span class="o">.</span><span class="n">read_rows</span><span class="p">(</span><span class="s2">"adjustments.csv"</span><span class="p">):</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">):</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"line </span><span class="si">{</span><span class="n">row</span><span class="o">.</span><span class="n">line</span><span class="si">}</span><span class="s2">: no label"</span><span class="p">)</span>
+</code></pre></div>
+<p>The number stays right after skipped lines and after a quoted cell that spans
+several lines (where a spreadsheet would show one row for several lines).
+JSON Lines rows get their line too; rows from a JSON file have <code>line=None</code>.
+A <code>Row</code> compares equal to a dict with the same items, and copies made with
+<code>dict(row)</code> are plain dicts.</p>
 <h2 id="the-inspector">The inspector<a class="headerlink" href="#the-inspector" title="Permanent link">&para;</a></h2>
 <p><code>t3.inspect()</code> opens a full-screen terminal viewer that shows one row at a time
 as formatted JSON:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">t3</span><span class="o">.</span><span class="n">inspect</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Active packages"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">t3</span><span class="o">.</span><span class="n">inspect</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Active packages"</span><span class="p">)</span>
 </code></pre></div>
 <table>
 <thead>
@@ -1334,8 +1369,8 @@ as formatted JSON:</p>
 </tbody>
 </table>
 <p>It needs the <code>tui</code> extra, which installs Textual:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"t3api-utils[tui]"</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s2">"t3api-utils[tui]"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"t3api-utils[tui]"</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>uv<span class="w"> </span>add<span class="w"> </span><span class="s2">"t3api-utils[tui]"</span>
 </code></pre></div>
 <p>Without it, <code>t3.inspect()</code> raises an <code>ImportError</code> that names the install
 command. Textual is imported only when you call <code>inspect()</code>, so scripts that
@@ -1346,8 +1381,8 @@ API.</p>
 <h2 id="picking-a-file">Picking a file<a class="headerlink" href="#picking-a-file" title="Permanent link">&para;</a></h2>
 <p><code>t3.pick_file()</code> lists the CSV, TSV, JSON and JSON Lines files in a folder,
 newest first, as a numbered table, and returns the chosen <code>Path</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">path</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">pick_file</span><span class="p">()</span>                                <span class="c1"># current folder</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">path</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">pick_file</span><span class="p">(</span><span class="s2">"exports"</span><span class="p">,</span> <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s2">"*.csv"</span><span class="p">])</span>   <span class="c1"># one folder, CSVs only</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">path</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">pick_file</span><span class="p">()</span>                                <span class="c1"># current folder</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">path</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">pick_file</span><span class="p">(</span><span class="s2">"exports"</span><span class="p">,</span> <span class="n">patterns</span><span class="o">=</span><span class="p">[</span><span class="s2">"*.csv"</span><span class="p">])</span>   <span class="c1"># one folder, CSVs only</span>
 </code></pre></div>
 <p>Type a number to choose, or some text to narrow the list. If the folder has no
 matching files, it asks for a path instead. Like every picker, it raises
@@ -1356,34 +1391,34 @@ matching files, it asks for a path instead. Like every picker, it raises
 <p>This is <code>scripts/example.py</code> from the repository: pick a license and a
 collection, load all of it, browse it, then keep and save the rows that match
 <code>input.csv</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="ch">#!/usr/bin/env python3</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="c1"># /// script</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="c1"># requires-python = "&gt;=3.12"</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># dependencies = ["t3api-utils[tui]&gt;=2.0"]</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="c1"># ///</span>
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="sd">"""Pick a collection, load all of it, and browse the rows that match input.csv."""</span>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="kn">import</span><span class="w"> </span><span class="nn">t3api_utils</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">t3</span>
-<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>
-<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="n">INPUT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"input.csv"</span><span class="p">)</span>
-<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>
-<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>
-<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>    <span class="k">with</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
-<a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>        <span class="n">license</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">license</span> <span class="ow">or</span> <span class="n">client</span><span class="o">.</span><span class="n">pick_license</span><span class="p">()</span>
-<a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a>        <span class="n">endpoint</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">pick_endpoint</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"collection"</span><span class="p">)</span>
-<a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span><span class="n">endpoint</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="n">endpoint</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="n">license</span><span class="p">)</span>
-<a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a>        <span class="n">t3</span><span class="o">.</span><span class="n">inspect</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">endpoint</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="n">endpoint</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
-<a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a>
-<a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a>        <span class="n">matches</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">filter_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">INPUT</span><span class="p">,</span> <span class="n">on_unmatched</span><span class="o">=</span><span class="s2">"warn"</span><span class="p">)</span>
-<a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a>        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Saved </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span><span class="si">}</span><span class="s2"> matching rows to </span><span class="si">{</span><span class="n">t3</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a>        <span class="n">t3</span><span class="o">.</span><span class="n">inspect</span><span class="p">(</span><span class="n">matches</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"matches"</span><span class="p">)</span>
-<a id="__codelineno-10-25" name="__codelineno-10-25" href="#__codelineno-10-25"></a>
-<a id="__codelineno-10-26" name="__codelineno-10-26" href="#__codelineno-10-26"></a>
-<a id="__codelineno-10-27" name="__codelineno-10-27" href="#__codelineno-10-27"></a><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
-<a id="__codelineno-10-28" name="__codelineno-10-28" href="#__codelineno-10-28"></a>    <span class="n">main</span><span class="p">()</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="ch">#!/usr/bin/env python3</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="c1"># /// script</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="c1"># requires-python = "&gt;=3.12"</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="c1"># dependencies = ["t3api-utils[tui]&gt;=2.0"]</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="c1"># ///</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="sd">"""Pick a collection, load all of it, and browse the rows that match input.csv."""</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="kn">import</span><span class="w"> </span><span class="nn">t3api_utils</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">t3</span>
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="n">INPUT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"input.csv"</span><span class="p">)</span>
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>
+<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a>    <span class="k">with</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a>        <span class="n">license</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">license</span> <span class="ow">or</span> <span class="n">client</span><span class="o">.</span><span class="n">pick_license</span><span class="p">()</span>
+<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a>        <span class="n">endpoint</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">pick_endpoint</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">"collection"</span><span class="p">)</span>
+<a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span><span class="n">endpoint</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="n">endpoint</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="n">license</span><span class="p">)</span>
+<a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a>        <span class="n">t3</span><span class="o">.</span><span class="n">inspect</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="n">endpoint</span><span class="o">.</span><span class="n">id</span> <span class="ow">or</span> <span class="n">endpoint</span><span class="o">.</span><span class="n">path</span><span class="p">)</span>
+<a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a>
+<a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a>        <span class="n">matches</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">filter_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">INPUT</span><span class="p">,</span> <span class="n">on_unmatched</span><span class="o">=</span><span class="s2">"warn"</span><span class="p">)</span>
+<a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a>        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Saved </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span><span class="si">}</span><span class="s2"> matching rows to </span><span class="si">{</span><span class="n">t3</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a>        <span class="n">t3</span><span class="o">.</span><span class="n">inspect</span><span class="p">(</span><span class="n">matches</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"matches"</span><span class="p">)</span>
+<a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a>
+<a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a>
+<a id="__codelineno-14-27" name="__codelineno-14-27" href="#__codelineno-14-27"></a><span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+<a id="__codelineno-14-28" name="__codelineno-14-28" href="#__codelineno-14-28"></a>    <span class="n">main</span><span class="p">()</span>
 </code></pre></div>
 
 

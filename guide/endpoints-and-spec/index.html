@@ -1458,7 +1458,10 @@ matches when there are any:</p>
 <h2 id="the-escape-hatch-clienthttp">The escape hatch: client.http<a class="headerlink" href="#the-escape-hatch-clienthttp" title="Permanent link">&para;</a></h2>
 <p><code>client.http</code> is the underlying <code>httpx2.Client</code>, already configured with your
 credential, the base URL, retries, rate limiting and HTTP logging. Use it for
-routes that aren't in the published spec, or when you want the raw response:</p>
+routes that aren't in the published spec, or when you want the raw response.
+It's plain <code>httpx2</code>, so it skips the spec and license checks, an error status
+doesn't raise until you call <code>raise_for_status()</code>, and a network failure
+raises <code>httpx2</code>'s own exceptions rather than <code>t3.NetworkError</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v2/anything-new"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"licenseNumber"</span><span class="p">:</span> <span class="s2">"LIC-00001"</span><span class="p">})</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">response</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">data</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>

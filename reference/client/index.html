@@ -2179,7 +2179,9 @@ are already set. Use it for routes missing from the published spec.</p>
 <p><code>endpoint</code> is an endpoint ID (<code>METRC_ACTIVE_ITEMS</code>) or a path
 (<code>/v2/items</code> or <code>/v2/items/{object_id}</code>). Path parameters are
 keyword arguments. <code>license</code> fills <code>licenseNumber</code>; it defaults to
-the client's license when the endpoint requires one.</p>
+the client's license when the endpoint requires one. A license this
+login doesn't have raises <code>UnknownLicense</code>
+before anything is sent.</p>
 <p>Returns parsed JSON, <code>bytes</code> for other content, or <code>None</code> for an
 empty body.</p>
 
@@ -2476,7 +2478,8 @@ Defaults to the client's license.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Rows per page.</p>
+                <p>Rows per page. When the spec declares a maximum for the
+endpoint, larger values are lowered to it.</p>
               </div>
             </td>
             <td>
@@ -2518,6 +2521,49 @@ Defaults to the client's license.</p>
       </tbody>
     </table>
         <p>A page that still fails after retries fails the whole call.</p>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="            UnknownLicense (t3api_utils.errors.UnknownLicense)" href="../errors/#t3api_utils.errors.UnknownLicense">UnknownLicense</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>a license this login doesn't have, before anything is sent.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="            NetworkError (t3api_utils.errors.NetworkError)" href="../errors/#t3api_utils.errors.NetworkError">NetworkError</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>a page got no response after retries.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="            APIError (t3api_utils.errors.APIError)" href="../errors/#t3api_utils.errors.APIError">APIError</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>a page got an error response after retries.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
 
 
     </div>
@@ -2680,7 +2726,8 @@ Defaults to the client's license.</p>
         <p>Swap the credential for a Metrc sandbox JWT (<code>POST /v2/auth/sandbox</code>).</p>
 <p>It also clears <code>license</code>: the sandbox has its own licenses, and
 it answers a request for a production license with no rows rather
-than an error. Then it calls <code>whoami</code> and logs the sandbox
+than an error. The sandbox login's licenses are listed again for the
+license check. Then it calls <code>whoami</code> and logs the sandbox
 hostname at INFO.</p>
 
 

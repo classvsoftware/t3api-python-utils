@@ -1994,7 +1994,7 @@ Metrc.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Rows whose submit the server rejected.</p>
+        <p>Rows whose submit the server rejected, or that got no answer (they may have gone through).</p>
 
     </div>
 
@@ -2128,7 +2128,7 @@ Metrc.</p>
   </span>
 
 <a href="#t3api_utils.writes.RowResult" class="headerlink" title="Permanent link">&para;</a></h2>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">RowResult</span><span class="p">(</span><span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">status</span><span class="p">:</span> <span class="n">RowStatus</span> <span class="o">=</span> <span class="s1">'not_sent'</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="n">APIError</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">RowResult</span><span class="p">(</span><span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">status</span><span class="p">:</span> <span class="n">RowStatus</span> <span class="o">=</span> <span class="s1">'not_sent'</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="n">T3Error</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -2137,7 +2137,9 @@ Metrc.</p>
 
         <p>One row of a bulk write.</p>
 <p><code>status</code> is <code>valid</code> (passed the dry run's static checks, not
-submitted), <code>invalid</code>, <code>submitted</code>, <code>failed</code> or <code>not_sent</code>.</p>
+submitted), <code>invalid</code>, <code>submitted</code>, <code>failed</code> or <code>not_sent</code>.
+<code>error</code> is the exception behind an <code>invalid</code> or <code>failed</code> row, or
+behind the row a run stopped on.</p>
 
 
 
@@ -2284,7 +2286,7 @@ submitted), <code>invalid</code>, <code>submitted</code>, <code>failed</code> or
   </span>
 
 <a href="#t3api_utils.writes.RowResult.error" class="headerlink" title="Permanent link">&para;</a></h3>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">error</span><span class="p">:</span> <span class="n">APIError</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">error</span><span class="p">:</span> <span class="n">T3Error</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -2332,6 +2334,12 @@ submitted), <code>invalid</code>, <code>submitted</code>, <code>failed</code> or
 <li>Each valid row is sent with <code>submit=true</code>, in order. With
    <code>on_error="stop"</code>, the first failed submit stops the rest.</li>
 </ol>
+<p>If the run stops on an exception (an auth error, a network failure,
+Ctrl-C), <code>log_to</code> is still written before the exception propagates.
+The rows being sent at that moment are <code>failed</code> with a message saying
+they may have gone through (or <code>not_sent</code> when the connection failed
+before anything was sent, or during validation), and every later row is
+<code>not_sent</code>.</p>
 <p>Each row is one object. On routes whose body is a list (most Metrc
 writes), rows are wrapped in a list for you.</p>
 <p>Routes with no dry run (<code>immediate_write</code>) can't be validated first, so
@@ -2492,7 +2500,8 @@ submit nothing.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Write the results to this CSV file.</p>
+                <p>Write the results to this CSV file, also when the run stops
+on an exception.</p>
               </div>
             </td>
             <td>
@@ -2604,11 +2613,32 @@ dynamic validation.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
+                  <code><a class="autorefs autorefs-internal" title="            UnknownLicense (t3api_utils.errors.UnknownLicense)" href="../errors/#t3api_utils.errors.UnknownLicense">UnknownLicense</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>a license this login doesn't have, before anything is sent.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                   <code><a class="autorefs autorefs-internal" title="            AuthError (t3api_utils.errors.AuthError)" href="../errors/#t3api_utils.errors.AuthError">AuthError</a></code>
             </td>
             <td>
               <div class="doc-md-description">
                 <p>the credential was rejected. It stops the run whatever
+<code>on_error</code> says.</p>
+              </div>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="            NetworkError (t3api_utils.errors.NetworkError)" href="../errors/#t3api_utils.errors.NetworkError">NetworkError</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>a request got no response. It stops the run whatever
 <code>on_error</code> says.</p>
               </div>
             </td>

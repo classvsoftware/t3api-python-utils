@@ -1487,6 +1487,10 @@ then <code>https://api.trackandtrace.tools</code>.</p>
 <p><code>connect(license=...)</code>, then <code>T3_LICENSE</code>, then the profile's <code>license</code>. It's
 available as <code>client.license</code>, and it's used only by calls whose endpoint
 requires a <code>licenseNumber</code>. A license passed to a call always wins.</p>
+<p>Either way, the license is checked against the login's licenses before the
+first request that uses it, so a mistyped default raises
+<a href="../errors-and-logging/#unknown-licenses"><code>UnknownLicense</code></a> rather than
+sending anything.</p>
 <p>In the <a href="#sandbox">sandbox</a>, only <code>connect(license=...)</code> counts: <code>T3_LICENSE</code>
 and the profile's license are production licenses.</p>
 <h3 id="other-connect-options">Other connect() options<a class="headerlink" href="#other-connect-options" title="Permanent link">&para;</a></h3>
@@ -1737,9 +1741,11 @@ production license would quietly return nothing. So in the sandbox:</p>
   <code>client.license</code> is <code>None</code> unless you passed <code>connect(license=...)</code>. The
   common <code>license or client.license or client.pick_license()</code> pattern then
   asks you to pick a sandbox license.</li>
-<li>The first time a call names a license, the client lists the session's
-  licenses (one request, cached) and logs a warning for any license that isn't
-  one of them.</li>
+<li>As everywhere, a license the login doesn't have raises <code>t3.UnknownLicense</code>
+  before anything is sent, and in the sandbox the message says that sandbox
+  licenses are separate from production ones. <code>enter_sandbox()</code> lists the
+  sandbox login's licenses afresh for the check. See
+  <a href="../errors-and-logging/#unknown-licenses">Unknown licenses</a>.</li>
 </ul>
 <p><strong>Telling where you are.</strong> <code>client.sandbox</code> is <code>True</code> in the sandbox, and
 <code>client.hostname</code> is the Metrc hostname behind the credential, such as

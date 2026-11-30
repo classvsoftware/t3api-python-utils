@@ -1447,7 +1447,8 @@ profiles, secret keys, and the common data tasks, without writing Python.</p>
   <code>T3_SECRET_KEY</code> works here too.</li>
 <li><strong>Licenses.</strong> <code>--license</code> / <code>-l</code> takes a license number. On <code>pull</code> and
   <code>report</code>, repeat it for several licenses. Leave it out to use the profile's
-  default license.</li>
+  default license. A license the login doesn't have is an error, before
+  anything is sent.</li>
 <li><strong>Output.</strong> Data (tables, IDs, URLs) goes to stdout. Messages, prompts and
   progress go to stderr, so <code>t3api ... &gt; file</code> captures only the data.</li>
 <li><strong>Exit codes.</strong> 0 on success, 1 on an error (with a red ✗ message), 130 when
@@ -1585,7 +1586,7 @@ or opens it in the inspector.</p>
 </tr>
 <tr>
 <td><code>-o</code>, <code>--output</code></td>
-<td>File to write. <code>.json</code> writes JSON, <code>.jsonl</code> JSON Lines, anything else CSV. Without it, a CSV named after the data model, license and time.</td>
+<td>File to write. <code>.json</code> writes JSON, <code>.jsonl</code> JSON Lines, anything else CSV. Without it, a CSV named after the data model, license (<code>multiple</code> for several) and time.</td>
 </tr>
 <tr>
 <td><code>--inspect</code></td>

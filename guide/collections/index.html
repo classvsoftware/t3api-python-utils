@@ -1339,7 +1339,7 @@ change. Every row carries its <code>licenseNumber</code>.</p>
 </tr>
 <tr>
 <td><code>page_size</code></td>
-<td>Rows per request. Default 100; the server allows up to 500 on most collections, which means fewer requests.</td>
+<td>Rows per request. Default 100; the server allows up to 500 on most collections, which means fewer requests. Some, super collections among them, allow fewer: when the spec declares an endpoint's maximum, a larger <code>page_size</code> is lowered to it.</td>
 </tr>
 <tr>
 <td><code>progress</code></td>
@@ -1467,6 +1467,10 @@ copy of the spec is behind the server.</p>
 (<code>connect(license=...)</code>, <code>T3_LICENSE</code>, or the profile's). It's filled in only
 for endpoints that require a <code>licenseNumber</code>. A license passed in the call
 always wins.</p>
+<p>Before the first request that names a license, the client lists the login's
+licenses once (<code>GET /v2/licenses</code>). A license that isn't one of them, such as
+a typo, raises <code>t3.UnknownLicense</code> before anything is sent. See
+<a href="../errors-and-logging/#unknown-licenses">Unknown licenses</a>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">license</span><span class="o">=</span><span class="s2">"LIC-00001"</span><span class="p">)</span>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">items</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">collect</span><span class="p">(</span><span class="s2">"METRC_ACTIVE_ITEMS"</span><span class="p">)</span>   <span class="c1"># uses LIC-00001</span>
 </code></pre></div>

@@ -644,6 +644,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#when-a-run-stops-early" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a run stops early
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bulkresult" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1330,6 +1341,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#when-a-run-stops-early" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a run stops early
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#bulkresult" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1551,8 +1573,10 @@ any per-field problems in <code>.errors</code>:</p>
 <p><strong>Never repeated.</strong> A write is retried only when T3 answered 429 (rate
 limited, so it was rejected) or the connection failed before the request was
 sent. A 5xx or a timeout after sending might mean the write reached Metrc, so
-it's raised to you instead of being sent again. See
-<a href="../errors-and-logging/#retries">Retries</a>.</p>
+it's raised to you instead of being sent again: a timeout raises
+<code>t3.NetworkError</code>, whose message says whether the request may have gone
+through. See <a href="../errors-and-logging/#retries">Retries</a> and
+<a href="../errors-and-logging/#network-errors">Network errors</a>.</p>
 <h3 id="uploads">Uploads<a class="headerlink" href="#uploads" title="Permanent link">&para;</a></h3>
 <p>Two routes take a file as <code>multipart/form-data</code>: <code>POST /v2/items/images/file</code>
 (an immediate write that uploads an item photo) and
@@ -1637,8 +1661,10 @@ whatever the route's body shape:</p>
 </li>
 <li><strong>Return</strong> a <code>BulkResult</code>. <code>log_to=</code> also writes it to a CSV file.</li>
 </ol>
-<p>An <code>AuthError</code> stops <code>bulk()</code> immediately whatever <code>on_error</code> says, since every
-later row would fail the same way.</p>
+<p>An <code>AuthError</code> or a <code>NetworkError</code> stops <code>bulk()</code> immediately whatever
+<code>on_error</code> says, since every later row would fail the same way. The license is
+checked once, before any row is sent: a license the login doesn't have raises
+<a href="../errors-and-logging/#unknown-licenses"><code>UnknownLicense</code></a>.</p>
 <h3 id="asking-before-submitting">Asking before submitting<a class="headerlink" href="#asking-before-submitting" title="Permanent link">&para;</a></h3>
 <p><code>submit="ask"</code> is the validate, show, confirm, submit pattern in one call. Each
 row is validated once:</p>
@@ -1715,14 +1741,63 @@ results and decide in between without that, use
 </tr>
 <tr>
 <td><code>failed</code></td>
-<td>Sent with <code>submit=true</code> and rejected. <code>message</code> says why.</td>
+<td>Sent with <code>submit=true</code> and rejected, or sent and never answered (see below). <code>message</code> says which.</td>
 </tr>
 <tr>
 <td><code>not_sent</code></td>
-<td>Never sent, because an earlier row failed with <code>on_error="stop"</code>.</td>
+<td>Never sent: an earlier row failed with <code>on_error="stop"</code>, or the run <a href="#when-a-run-stops-early">stopped early</a>.</td>
 </tr>
 </tbody>
 </table>
+<h3 id="when-a-run-stops-early">When a run stops early<a class="headerlink" href="#when-a-run-stops-early" title="Permanent link">&para;</a></h3>
+<p>An exception can stop a run partway: an <code>AuthError</code>, a <code>NetworkError</code> (a
+timeout or a dropped connection), Ctrl-C. <code>bulk()</code> still writes <code>log_to</code>
+before the exception reaches your script, so you know which rows were
+submitted and which weren't:</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th>Status</th>
+<th>Message</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Already submitted</td>
+<td><code>submitted</code></td>
+<td>The server's answer.</td>
+</tr>
+<tr>
+<td>Being submitted when it stopped</td>
+<td><code>failed</code></td>
+<td>Why, and that <strong>the request may have gone through</strong>: check before sending it again.</td>
+</tr>
+<tr>
+<td>The same, when the connection failed before anything was sent</td>
+<td><code>not_sent</code></td>
+<td><code>... Nothing was sent.</code></td>
+</tr>
+<tr>
+<td>The same, when the server refused it (<code>AuthError</code>)</td>
+<td><code>failed</code></td>
+<td>The server's reason.</td>
+</tr>
+<tr>
+<td>Being validated when it stopped</td>
+<td><code>not_sent</code></td>
+<td><code>Validation stopped here (...). Nothing was submitted.</code></td>
+</tr>
+<tr>
+<td>Every later row</td>
+<td><code>not_sent</code></td>
+<td>Unchanged.</td>
+</tr>
+</tbody>
+</table>
+<p>To carry on, remove the <code>submitted</code> rows from the input (and any <code>failed</code> row
+you've confirmed went through) and run it again. <code>RowResult.error</code> holds the
+<code>T3Error</code> that stopped the run, when it was one (for Ctrl-C it's <code>None</code>).</p>
 <h3 id="bulkresult">BulkResult<a class="headerlink" href="#bulkresult" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1734,7 +1809,7 @@ results and decide in between without that, use
 <tbody>
 <tr>
 <td><code>rows</code> (or iterate the result)</td>
-<td>One <code>RowResult</code> per input row, in input order, with <code>index</code>, <code>row</code>, <code>status</code>, <code>message</code>, <code>data</code> and <code>error</code> (the <code>APIError</code>, if any).</td>
+<td>One <code>RowResult</code> per input row, in input order, with <code>index</code>, <code>row</code>, <code>status</code>, <code>message</code>, <code>data</code> and <code>error</code> (the <code>T3Error</code> behind an <code>invalid</code> or <code>failed</code> row, if any).</td>
 </tr>
 <tr>
 <td><code>ok</code></td>

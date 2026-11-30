@@ -690,6 +690,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#unknown-licenses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unknown licenses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#other-exceptions-you-may-see" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1175,6 +1197,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#unknown-licenses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unknown licenses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#other-exceptions-you-may-see" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1274,16 +1318,25 @@ all of them can be imported from the top-level package.</p>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>├── NotInteractive       a picker or prompt was called without a terminal
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>├── SpecError            missing required parameter, wrong endpoint kind
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>│   └── UnknownEndpoint  ID or path not in the spec
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>└── APIError             any non-2xx response
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    ├── AuthError        401, 403
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    ├── NotFound         404
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    ├── ValidationError  400, 422
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    │   └── TagListResolveError
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    ├── RateLimited      429, after retries
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    └── ServerError      5xx
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── UnknownLicense       a license number this login doesn't have
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── NetworkError         no response at all, after retries
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>└── APIError             any non-2xx response
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    ├── AuthError        401, 403
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    ├── NotFound         404
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    ├── ValidationError  400, 422
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    │   └── TagListResolveError
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    ├── RateLimited      429, after retries
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    └── ServerError      5xx
 </code></pre></div>
-<p><code>SpecError</code> and its subclass are raised <strong>before</strong> any request is sent, so
-fixing them never risks a duplicate write.</p>
+<p><code>SpecError</code>, its subclass and <code>UnknownLicense</code> are raised <strong>before</strong> any
+request is sent, so fixing them never risks a duplicate write.</p>
+<p>A script's catch-all can be one block:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="o">...</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">T3Error</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</code></pre></div>
 <h3 id="what-an-apierror-carries">What an APIError carries<a class="headerlink" href="#what-an-apierror-carries" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1326,17 +1379,17 @@ fixing them never risks a duplicate write.</p>
 <p>The message reads like
 <code>422 Unprocessable Entity from POST /v2/items/discontinue: &lt;detail&gt;</code>, with the
 hint on the next line when there is one.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">t3api_utils</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">t3</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">try</span><span class="p">:</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">client</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v2/items/discontinue"</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="s2">"LIC-00001"</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="mi">12345</span><span class="p">},</span> <span class="n">submit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">ValidationError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Rejected:"</span><span class="p">,</span> <span class="n">exc</span><span class="o">.</span><span class="n">detail</span><span class="p">)</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="k">for</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">exc</span><span class="o">.</span><span class="n">errors</span><span class="p">:</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"  "</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">AuthError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="o">.</span><span class="n">hint</span><span class="p">)</span>
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    <span class="k">raise</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">t3api_utils</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">t3</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">client</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v2/items/discontinue"</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="s2">"LIC-00001"</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="mi">12345</span><span class="p">},</span> <span class="n">submit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">ValidationError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Rejected:"</span><span class="p">,</span> <span class="n">exc</span><span class="o">.</span><span class="n">detail</span><span class="p">)</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="k">for</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">exc</span><span class="o">.</span><span class="n">errors</span><span class="p">:</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>        <span class="nb">print</span><span class="p">(</span><span class="s2">"  "</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">AuthError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="o">.</span><span class="n">hint</span><span class="p">)</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="k">raise</span>
 </code></pre></div>
 <h3 id="auth-errors-and-their-hints">Auth errors and their hints<a class="headerlink" href="#auth-errors-and-their-hints" title="Permanent link">&para;</a></h3>
 <table>
@@ -1365,6 +1418,62 @@ hint on the next line when there is one.</p>
 </tr>
 </tbody>
 </table>
+<h3 id="unknown-licenses">Unknown licenses<a class="headerlink" href="#unknown-licenses" title="Permanent link">&para;</a></h3>
+<p>The first time a call names a license (with <code>license=</code>, <code>licenses=</code> or the
+client's default license), the client lists the login's licenses with one
+<code>GET /v2/licenses</code> and keeps the list for the client's lifetime. A license
+that isn't on it raises <code>UnknownLicense</code> before anything is sent:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>LIC-00002 isn't one of the licenses this login can use: LIC-00001, LIC-00003.
+</code></pre></div>
+<p><code>exc.license</code> is the number given and <code>exc.known</code> the login's license
+numbers. License numbers are case-sensitive. In the sandbox the message adds
+that sandbox licenses are separate from production ones, and
+<code>enter_sandbox()</code> lists the licenses again.</p>
+<p>The check is skipped where the spec marks <code>licenseNumber</code> optional (on
+<code>/v2/saved-reports</code> it filters rather than picks the license to act as). If
+the license list can't be loaded, nothing is checked: a 4xx answer turns the
+check off for that client, while a 5xx or a network failure only skips it
+for that call.</p>
+<h3 id="network-errors">Network errors<a class="headerlink" href="#network-errors" title="Permanent link">&para;</a></h3>
+<p>When a request gets no response at all (a timeout, a refused or dropped
+connection) and retries are used up, the client raises <code>NetworkError</code>. The
+original <code>httpx2</code> exception is its <code>__cause__</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Attribute</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>method</code>, <code>url</code></td>
+<td>The request, with any secret key in the URL masked.</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>The underlying failure, such as <code>ReadTimeout: timed out</code>.</td>
+</tr>
+<tr>
+<td><code>maybe_sent</code></td>
+<td><code>False</code> when the connection failed before the request went out. <code>True</code> otherwise.</td>
+</tr>
+</tbody>
+</table>
+<p>The message says what that means for a write:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>POST /v2/items/discontinue got no response (ReadTimeout: timed out). The request may have gone through: check before sending it again.
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>POST /v2/items/discontinue got no response (ConnectError: [Errno 61] Connection refused). Nothing was sent.
+</code></pre></div>
+<p>A write that may have gone through isn't retried, because it may already have
+reached Metrc. Check (for example with a <code>get()</code> of the records it changes)
+before sending it again. <a href="../writes/#when-a-run-stops-early"><code>bulk()</code></a> records
+which rows that applies to.</p>
+<p><code>NetworkError</code> comes from the client's methods (<code>get()</code>, <code>collect()</code>,
+<code>post()</code>, <code>bulk()</code>, <code>download()</code>, <code>report()</code> and the rest). <code>client.http</code> is a
+plain <code>httpx2.Client</code>, so requests made through it raise <code>httpx2</code> exceptions
+as they are. Note that <code>httpx2</code> has its own, narrower <code>httpx2.NetworkError</code>
+(connection errors, not timeouts); <code>t3.NetworkError</code> covers every request
+that got no response.</p>
 <h3 id="other-exceptions-you-may-see">Other exceptions you may see<a class="headerlink" href="#other-exceptions-you-may-see" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -1395,8 +1504,8 @@ hint on the next line when there is one.</p>
 <td>Ctrl-C at a picker or prompt. The library never calls <code>sys.exit()</code>; it's up to your script.</td>
 </tr>
 <tr>
-<td><code>httpx2</code> transport errors</td>
-<td>The network failed for good after retries (DNS, connection refused, timeouts).</td>
+<td><code>httpx2</code> exceptions</td>
+<td>Only from <code>client.http</code>, which is a plain <code>httpx2.Client</code>. The client's own methods raise <code>NetworkError</code> instead.</td>
 </tr>
 </tbody>
 </table>
@@ -1432,14 +1541,16 @@ including those made through <code>client.http</code>.</p>
   so sending it again is safe. A 5xx, or a timeout after the request went out,
   may mean the write already reached Metrc, so it's raised to you instead of
   being repeated. A write that gets a 400 is sent exactly once.</li>
+<li><strong>After the last attempt</strong>, a response raises the matching <code>APIError</code>, and
+  no response raises <a href="#network-errors"><code>NetworkError</code></a>.</li>
 <li>Each retry logs a warning on the <code>t3api_utils</code> logger.</li>
 </ul>
 <h2 id="rate-limiting">Rate limiting<a class="headerlink" href="#rate-limiting" title="Permanent link">&para;</a></h2>
 <p>Each client has one rate limiter, shared by every request it makes, including
 the threads that fetch collection pages. The defaults are 10 requests per
 second and 10 paging threads. Change them on <code>connect()</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">rate_limit</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">concurrency</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>    <span class="c1"># gentler</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">client</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>                <span class="c1"># no client-side limit</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">rate_limit</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">concurrency</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>    <span class="c1"># gentler</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">client</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>                <span class="c1"># no client-side limit</span>
 </code></pre></div>
 <p>If T3 still answers 429 after the retries, the call raises <code>RateLimited</code>, with
 a hint to lower <code>rate_limit</code> or <code>concurrency</code>.</p>
@@ -1472,9 +1583,9 @@ a hint to lower <code>rate_limit</code> or <code>concurrency</code>.</p>
 handlers or the root logger itself. If your script doesn't set up logging,
 Python's fallback handler still prints warnings to stderr, but INFO messages
 such as dry-run notices stay hidden. To see everything:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
 </code></pre></div>
 <table>
 <thead>
@@ -1486,7 +1597,7 @@ such as dry-run notices stay hidden. To see everything:</p>
 <tbody>
 <tr>
 <td>WARNING</td>
-<td>Retries; a query parameter, or an <code>include</code> value, the spec doesn't list; a JSON body whose shape (list or object) doesn't match the route's; a license that isn't one of the sandbox session's; rows that failed validation in <code>bulk()</code>; a stale spec cache; no OS keyring; every <code>report_url()</code> call.</td>
+<td>Retries; a query parameter, or an <code>include</code> value, the spec doesn't list; a JSON body whose shape (list or object) doesn't match the route's; rows that failed validation in <code>bulk()</code>; a <code>bulk()</code> run that stopped early on an exception (with where <code>log_to</code> was written); a stale spec cache; no OS keyring; every <code>report_url()</code> call.</td>
 </tr>
 <tr>
 <td>INFO</td>
@@ -1497,16 +1608,16 @@ such as dry-run notices stay hidden. To see everything:</p>
 <p>The <code>t3api</code> command sets up its own Rich log output; <code>-v</code> shows INFO messages.</p>
 <h2 id="http-logging">HTTP logging<a class="headerlink" href="#http-logging" title="Permanent link">&para;</a></h2>
 <p>To see every request and response, turn on HTTP logging:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">T3_LOG_HTTP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>my_script.py<span class="w">                         </span><span class="c1"># to stderr</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nv">T3_LOG_HTTP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">T3_LOG_FILE</span><span class="o">=</span>t3_http.log<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>my_script.py<span class="w">  </span><span class="c1"># to a file</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nv">T3_LOG_HTTP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>my_script.py<span class="w">                         </span><span class="c1"># to stderr</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nv">T3_LOG_HTTP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="nv">T3_LOG_FILE</span><span class="o">=</span>t3_http.log<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>my_script.py<span class="w">  </span><span class="c1"># to a file</span>
 </code></pre></div>
 <p>or in code:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">log_http</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">t3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">log_http</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </code></pre></div>
 <p>Each request and response is logged at DEBUG on the <code>t3api_utils.http</code>
 logger, with method, URL, headers and body:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>2026-11-23 14:05:09,112 t3api_utils.http → GET https://api.trackandtrace.tools/v2/items?pageSize=100&amp;licenseNumber=LIC-00001 headers={..., 'x-t3-api-key': '***'} body=
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>2026-11-23 14:05:09,431 t3api_utils.http ← 200 GET https://api.trackandtrace.tools/v2/items?pageSize=100&amp;licenseNumber=LIC-00001 headers={...} body={"data": [...], ...}
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>2026-11-23 14:05:09,112 t3api_utils.http → GET https://api.trackandtrace.tools/v2/items?pageSize=100&amp;licenseNumber=LIC-00001 headers={..., 'x-t3-api-key': '***'} body=
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>2026-11-23 14:05:09,431 t3api_utils.http ← 200 GET https://api.trackandtrace.tools/v2/items?pageSize=100&amp;licenseNumber=LIC-00001 headers={...} body={"data": [...], ...}
 </code></pre></div>
 <p><code>T3_LOG_FILE</code> adds a file handler. Without it, a stderr handler is added only
 if nothing else would print the messages; if your script already configured
