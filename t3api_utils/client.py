@@ -19,7 +19,7 @@ from t3api_utils._http import DEFAULT_HOST, DEFAULT_TIMEOUT, build_client
 from t3api_utils.auth.credentials import BearerAuth, CredentialKind, SecretKeyAuth, credential_kind
 from t3api_utils.auth.secret_keys import SecretKeys
 from t3api_utils.auth.states import fetch_states
-from t3api_utils.errors import APIError, SpecError
+from t3api_utils.errors import APIError, NetworkError, SpecError, UnknownLicense
 from t3api_utils.spec.loader import SpecMode, load_spec
 from t3api_utils.spec.registry import Endpoint, Kind, Registry
 from t3api_utils.writes import BulkResult, OnError, WriteResult, _message
@@ -78,8 +78,7 @@ class T3Client:
         self._spec_lock = threading.Lock()
         self._sandbox = False
         self._whoami: dict[str, Any] | None = None
-        self._session_licenses: frozenset[str] | None = None
-        self._warned_licenses: set[str] = set()
+        self._login_licenses: frozenset[str] | None = None
         self.http: httpx2.Client = build_client(
             base_url=self.base_url,
             auth=auth,
@@ -218,33 +217,47 @@ class T3Client:
             return [self.license] if param.is_array else self.license
         return None
 
-    def _check_license(self, license: Any) -> None:
-        """In the sandbox, warn once about each license the session doesn't have.
+    def _known_licenses(self) -> frozenset[str]:
+        """This login's license numbers, listed once and cached; empty if they can't be listed.
 
-        The sandbox answers a request for another license (a production one,
-        say) with an empty 200 rather than an error, so nothing else would
-        catch it.
+        A 4xx (a credential that can't list licenses) is cached, so it isn't
+        asked again. A 5xx or a network failure isn't, so one bad moment
+        doesn't switch the check off for the client's lifetime.
         """
-        if not self._sandbox or license is None:
+        if self._login_licenses is not None:
+            return self._login_licenses
+        try:
+            rows = self.licenses()
+        except (APIError, NetworkError) as exc:
+            logger.debug("Couldn't list this login's licenses, so license numbers aren't checked: %s", exc)
+            if isinstance(exc, APIError) and exc.status_code < 500:
+                self._login_licenses = frozenset()
+            return frozenset()
+        self._login_licenses = frozenset(
+            str(row["licenseNumber"]) for row in rows if isinstance(row, dict) and row.get("licenseNumber")
+        )
+        return self._login_licenses
+
+    def _check_license(self, license: Any, ep: Endpoint | None = None) -> None:
+        """Raise :class:`~t3api_utils.errors.UnknownLicense` for a license this login doesn't have.
+
+        Runs before anything is sent. It's skipped when ``ep``'s spec marks
+        ``licenseNumber`` optional (there it filters rather than picks the
+        license to act as), and when the login's licenses can't be listed.
+        """
+        if license is None:
             return
+        if ep is not None:
+            param = ep.param("licenseNumber")
+            if param is not None and not param.required:
+                return
         values = [str(v) for v in license] if isinstance(license, (list, tuple)) else [str(license)]
-        if self._session_licenses is None:
-            try:
-                numbers = {str(lic.get("licenseNumber")) for lic in self.licenses()}
-            except APIError as exc:
-                logger.debug("Couldn't list the sandbox licenses to check %s: %s", ", ".join(values), exc)
-                numbers = set()
-            self._session_licenses = frozenset(numbers)
-        known = self._session_licenses
+        known = self._known_licenses()
+        if not known:
+            return
         for value in values:
-            if known and value not in known and value not in self._warned_licenses:
-                self._warned_licenses.add(value)
-                logger.warning(
-                    "%s isn't one of this sandbox session's licenses (%s). The sandbox answers "
-                    "requests for other licenses with no rows instead of an error.",
-                    value,
-                    ", ".join(sorted(known)),
-                )
+            if value not in known:
+                raise UnknownLicense(value, known, sandbox=self._sandbox)
 
     @staticmethod
     def _include(ep: Endpoint, include: str | Sequence[str]) -> list[str]:
@@ -296,7 +309,6 @@ class T3Client:
         lic = self._license_for(ep, license)
         if lic is not None:
             query["licenseNumber"] = lic
-            self._check_license(lic)
         if include:
             query["include"] = self._include(ep, include)
         if dynamic:
@@ -323,6 +335,7 @@ class T3Client:
         self.spec.check_params(
             ep, query, path_values, has_body=has_body, python_names={"licenseNumber": "license"}
         )
+        self._check_license(lic, ep)
         return ep, url, query
 
     # ------------------------------------------------------------------ requests
@@ -386,7 +399,9 @@ class T3Client:
         ``endpoint`` is an endpoint ID (``METRC_ACTIVE_ITEMS``) or a path
         (``/v2/items`` or ``/v2/items/{object_id}``). Path parameters are
         keyword arguments. ``license`` fills ``licenseNumber``; it defaults to
-        the client's license when the endpoint requires one.
+        the client's license when the endpoint requires one. A license this
+        login doesn't have raises :class:`~t3api_utils.errors.UnknownLicense`
+        before anything is sent.
 
         Returns parsed JSON, ``bytes`` for other content, or ``None`` for an
         empty body.
@@ -620,7 +635,12 @@ class T3Client:
             base["collectionMask"] = mask if isinstance(mask, str) else ",".join(mask)
         if include:
             base["include"] = self._include(ep, include)
-        if page_size is not None and ep.param("pageSize") is not None:
+        size_param = ep.param("pageSize")
+        if page_size is not None and size_param is not None:
+            maximum = size_param.schema.get("maximum")
+            if isinstance(maximum, int) and not isinstance(maximum, bool) and page_size > maximum:
+                logger.debug("%s allows at most %d rows per page; using %d.", ep.label(), maximum, maximum)
+                page_size = maximum
             base["pageSize"] = page_size
         url = self._fill_path(ep, endpoint, path_params)
         concrete = endpoint.startswith("/") and "{" not in endpoint
@@ -632,10 +652,10 @@ class T3Client:
             query = dict(base)
             if lic is not None:
                 query["licenseNumber"] = lic
-                self._check_license(lic)
             self.spec.check_params(
                 ep, query, path_values, has_body=False, python_names=COLLECTION_PARAM_NAMES
             )
+            self._check_license(lic, ep)
             plans.append((url, query))
         return ep, plans
 
@@ -668,11 +688,17 @@ class T3Client:
                 (``/v2/packages/active/super`` and so on): a list such as
                 ``["labResults", "history"]``. Each value is sent as its own
                 ``include`` parameter. Values the spec doesn't list are warned about.
-            page_size: Rows per page.
+            page_size: Rows per page. When the spec declares a maximum for the
+                endpoint, larger values are lowered to it.
             progress: Show a progress bar. Defaults to on when stderr is a terminal.
             params: Any other query parameters, by their spec names.
 
         A page that still fails after retries fails the whole call.
+
+        Raises:
+            UnknownLicense: a license this login doesn't have, before anything is sent.
+            NetworkError: a page got no response after retries.
+            APIError: a page got an error response after retries.
         """
         ep, plans = self._collection_plan(
             endpoint, license=license, filter=filter, filter_logic=filter_logic, sort=sort,
@@ -886,15 +912,15 @@ class T3Client:
 
         It also clears :attr:`license`: the sandbox has its own licenses, and
         it answers a request for a production license with no rows rather
-        than an error. Then it calls :meth:`whoami` and logs the sandbox
+        than an error. The sandbox login's licenses are listed again for the
+        license check. Then it calls :meth:`whoami` and logs the sandbox
         hostname at INFO.
         """
         data = self._call("POST", "/v2/auth/sandbox")
         self.http.auth = BearerAuth(_api.require_field(data, "accessToken", "POST /v2/auth/sandbox"))
         self._sandbox = True
         self.license = None
-        self._session_licenses = None
-        self._warned_licenses.clear()
+        self._login_licenses = None
         logger.info("Using the Metrc sandbox (%s).", self.whoami().get("hostname") or "unknown host")
 
     def pick_license(self) -> str:

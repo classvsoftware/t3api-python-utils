@@ -99,6 +99,7 @@ class TagLists:
         lic = license or self._client.license  # the spec marks licenseNumber required
         if lic:
             query["licenseNumber"] = lic
+            self._client._check_license(lic)
         if visibility:
             query["visibility"] = visibility
         if endpoint:
@@ -125,6 +126,7 @@ class TagLists:
         lic = license or self._client.license
         if not lic:
             raise ValueError("create() needs license= (or a default license on the profile).")
+        self._client._check_license(lic)
         entries = normalize_entries(handles or [])
         body: dict[str, Any] = {"name": name, "licenseNumber": lic, "visibility": visibility}
         if endpoint:

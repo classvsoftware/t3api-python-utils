@@ -561,7 +561,7 @@ def sandbox_api(router: Router) -> Router:
 def test_enter_sandbox_clears_the_default_license_and_logs(
     sandbox_api: Router, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with make_client(sandbox_api, license="AR1769") as c, caplog.at_level(logging.INFO, logger="t3api_utils"):
+    with make_client(sandbox_api, license="LIC-PROD") as c, caplog.at_level(logging.INFO, logger="t3api_utils"):
         before = c.sandbox
         c.enter_sandbox()
         assert (before, c.sandbox) == (False, True)
@@ -586,47 +586,3 @@ def test_hostname_calls_whoami_once(client: T3Client, router: Router) -> None:
     assert client.hostname == "ca.metrc.com"
     assert client.hostname == "ca.metrc.com"
     assert len(router.calls) == 1
-
-
-def test_sandbox_warns_once_about_a_license_it_does_not_have(
-    sandbox_api: Router, caplog: pytest.LogCaptureFixture
-) -> None:
-    with make_client(sandbox_api) as c:
-        c.enter_sandbox()
-        c.collect("METRC_ACTIVE_ITEMS", license="AR1769", progress=False)
-        c.collect("METRC_ACTIVE_ITEMS", license=["AR1769", "SF-SBX-1-101"], progress=False)
-    warnings = [r.getMessage() for r in caplog.records if "isn't one of this sandbox" in r.getMessage()]
-    assert warnings == [
-        "AR1769 isn't one of this sandbox session's licenses (SF-SBX-1-101, SF-SBX-2-101). The sandbox "
-        "answers requests for other licenses with no rows instead of an error."
-    ]
-    assert len(sandbox_api.requests("GET", "/v2/licenses")) == 1
-
-
-def test_sandbox_checks_licenses_on_writes(sandbox_api: Router, caplog: pytest.LogCaptureFixture) -> None:
-    sandbox_api.add("POST", "/v2/items/discontinue", json={"message": "Dry run"})
-    with make_client(sandbox_api) as c:
-        c.enter_sandbox()
-        c.post("/v2/items/discontinue", license="SF-SBX-1-101", json={"id": 1})
-        assert "isn't one of" not in caplog.text
-        c.post("/v2/items/discontinue", license="LIC-PROD", json={"id": 1})
-    assert "LIC-PROD isn't one of this sandbox session's licenses" in caplog.text
-
-
-def test_sandbox_license_check_skipped_when_licenses_fail(
-    sandbox_api: Router, caplog: pytest.LogCaptureFixture
-) -> None:
-    sandbox_api.add("GET", "/v2/licenses", status=403, json={"detail": "nope"})
-    with make_client(sandbox_api) as c, caplog.at_level(logging.DEBUG, logger="t3api_utils"):
-        c.enter_sandbox()
-        c.collect("METRC_ACTIVE_ITEMS", license="AR1769", progress=False)
-        c.collect("METRC_ACTIVE_ITEMS", license="AR1769", progress=False)
-    assert "Couldn't list the sandbox licenses to check AR1769" in caplog.text
-    assert "isn't one of" not in caplog.text
-    assert len(sandbox_api.requests("GET", "/v2/licenses")) == 1
-
-
-def test_no_license_check_outside_the_sandbox(lic_client: T3Client, router: Router) -> None:
-    router.add("GET", "/v2/items", handler=paginated([]))
-    lic_client.collect("METRC_ACTIVE_ITEMS", license="ANYTHING", progress=False)
-    assert router.requests("GET", "/v2/licenses") == []

@@ -14,7 +14,7 @@ import pytest
 from t3api_utils._http import REPORT_TIMEOUT
 from t3api_utils.auth.credentials import BearerAuth, SecretKeyAuth
 from t3api_utils.client import T3Client
-from t3api_utils.errors import SpecError, T3Error, ValidationError
+from t3api_utils.errors import NetworkError, SpecError, T3Error, ValidationError
 from tests.conftest import Router
 
 REPORT = "/v2/items/report"
@@ -225,8 +225,10 @@ def test_report_to_file_is_atomic(client: T3Client, router: Router, tmp_path: Pa
     target = tmp_path / "reports" / "items.csv"
     target.parent.mkdir()
     target.write_bytes(b"previous report")
-    with pytest.raises(httpx2.ReadError):
+    with pytest.raises(NetworkError) as info:
         client.report("ITEMS_REPORT", licenses="LIC-1", to=target)
+    assert isinstance(info.value.__cause__, httpx2.ReadError)
+    assert info.value.maybe_sent is True
     # The old file is untouched and no partial download is left behind.
     assert target.read_bytes() == b"previous report"
     assert [p.name for p in target.parent.iterdir()] == ["items.csv"]
@@ -372,16 +374,3 @@ def test_report_url_checks_arguments(client: T3Client) -> None:
         client.report_url("ITEMS_REPORT")
     with pytest.raises(SpecError):
         client.report_url("METRC_ACTIVE_ITEMS", licenses="LIC-1")
-
-
-def test_report_in_the_sandbox_checks_its_licenses(router: Router, csv_report: Router, caplog: pytest.LogCaptureFixture) -> None:
-    router.add("POST", "/v2/auth/sandbox", json={"accessToken": "sandbox-jwt"})
-    router.add("GET", "/v2/auth/whoami", json={"hostname": "sandbox-me.metrc.com"})
-    router.add("GET", "/v2/licenses", json=[{"licenseNumber": "SF-SBX-1-101"}])
-    with make_client(router) as c:
-        c.enter_sandbox()
-        c.license = "SF-SBX-1-101"
-        c.report("ITEMS_REPORT")
-        assert "isn't one of" not in caplog.text
-        c.report("ITEMS_REPORT", licenses=["SF-SBX-1-101", "AR1769"])
-    assert "AR1769 isn't one of this sandbox session's licenses (SF-SBX-1-101)" in caplog.text

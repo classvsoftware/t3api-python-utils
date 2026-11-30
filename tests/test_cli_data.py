@@ -593,7 +593,7 @@ def test_pull_in_the_sandbox(api: Router) -> None:
     api.add("GET", "/v2/auth/whoami", json={"hostname": "sandbox-me.metrc.com"})
     api.add("GET", "/v2/licenses", json=[{"licenseNumber": "SF-SBX-1-101"}])
     api.add("GET", "/v2/items", handler=paginated(ITEMS))
-    save_profile("default", license="AR1769")
+    save_profile("default", license="LIC-PROD")
     result = invoke("--sandbox", "pull", "METRC_ACTIVE_ITEMS", "-l", "SF-SBX-1-101", "-o", "items.csv")
     assert result.exit_code == 0, result.stderr
     for request in api.requests("GET", "/v2/items"):

@@ -104,6 +104,11 @@ then `https://api.trackandtrace.tools`.
 available as `client.license`, and it's used only by calls whose endpoint
 requires a `licenseNumber`. A license passed to a call always wins.
 
+Either way, the license is checked against the login's licenses before the
+first request that uses it, so a mistyped default raises
+[`UnknownLicense`](errors-and-logging.md#unknown-licenses) rather than
+sending anything.
+
 In the [sandbox](#sandbox), only `connect(license=...)` counts: `T3_LICENSE`
 and the profile's license are production licenses.
 
@@ -274,9 +279,11 @@ production license would quietly return nothing. So in the sandbox:
   `client.license` is `None` unless you passed `connect(license=...)`. The
   common `license or client.license or client.pick_license()` pattern then
   asks you to pick a sandbox license.
-- The first time a call names a license, the client lists the session's
-  licenses (one request, cached) and logs a warning for any license that isn't
-  one of them.
+- As everywhere, a license the login doesn't have raises `t3.UnknownLicense`
+  before anything is sent, and in the sandbox the message says that sandbox
+  licenses are separate from production ones. `enter_sandbox()` lists the
+  sandbox login's licenses afresh for the check. See
+  [Unknown licenses](errors-and-logging.md#unknown-licenses).
 
 **Telling where you are.** `client.sandbox` is `True` in the sandbox, and
 `client.hostname` is the Metrc hostname behind the credential, such as

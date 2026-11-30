@@ -1,17 +1,19 @@
 """Exceptions raised by t3api-utils.
 
 Every exception the library raises on purpose derives from :class:`T3Error`.
-HTTP failures raise an :class:`APIError` subclass that keeps the response.
+HTTP failures raise an :class:`APIError` subclass that keeps the response; a
+request that got no response at all raises :class:`NetworkError`.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from typing import Any
 
 import httpx2
 
-from t3api_utils._http import redact_url
+from t3api_utils._http import IDEMPOTENT_METHODS, PRE_SEND_ERRORS, redact_url
 
 __all__ = [
     "T3Error",
@@ -19,6 +21,8 @@ __all__ = [
     "NotInteractive",
     "SpecError",
     "UnknownEndpoint",
+    "UnknownLicense",
+    "NetworkError",
     "APIError",
     "AuthError",
     "NotFound",
@@ -62,6 +66,76 @@ class UnknownEndpoint(SpecError):
             "from the published spec can be reached with client.http."
         )
         super().__init__(message)
+
+
+_MAX_LICENSES_SHOWN = 10
+MAYBE_SENT = "The request may have gone through: check before sending it again."
+
+
+class UnknownLicense(T3Error):
+    """A call named a license number this login doesn't have.
+
+    The login's licenses come from ``GET /v2/licenses``. The check runs before
+    anything is sent.
+
+    Attributes:
+        license: The license number that was given.
+        known: The license numbers this login can use, sorted.
+    """
+
+    def __init__(self, license: str, known: Iterable[str], *, sandbox: bool = False) -> None:
+        self.license = license
+        self.known = sorted(known)
+        shown = ", ".join(self.known[:_MAX_LICENSES_SHOWN])
+        if len(self.known) > _MAX_LICENSES_SHOWN:
+            shown += f" and {len(self.known) - _MAX_LICENSES_SHOWN} more"
+        message = f"{license} isn't one of the licenses this login can use: {shown}."
+        if sandbox:
+            message += " The sandbox has its own licenses, separate from production ones."
+        super().__init__(message)
+
+
+class NetworkError(T3Error):
+    """A request got no response: a timeout, a refused or dropped connection.
+
+    Raised once retries are used up. The original ``httpx2`` exception is
+    ``__cause__``. Only requests made through the client's methods raise this;
+    ``client.http`` raises ``httpx2`` errors as they are.
+
+    Attributes:
+        method: The request method.
+        url: The request URL, with any secret key masked.
+        reason: The underlying failure, such as ``ReadTimeout: timed out``.
+        maybe_sent: False when the connection failed before the request went
+            out, so nothing was sent. True otherwise: a write may have taken
+            effect even though no response came back.
+    """
+
+    def __init__(self, message: str, *, method: str, url: str, reason: str, maybe_sent: bool) -> None:
+        self.method = method
+        self.url = url
+        self.reason = reason
+        self.maybe_sent = maybe_sent
+        super().__init__(message)
+
+
+def network_error(exc: httpx2.RequestError, method: str, url: str) -> NetworkError:
+    """Build a :class:`NetworkError` for a request that failed without a response."""
+    try:
+        full = str(exc.request.url)
+    except RuntimeError:  # an error raised without its request
+        full = url
+    path = httpx2.URL(full).path
+    detail = str(exc).strip()
+    reason = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
+    method = method.upper()
+    maybe_sent = not isinstance(exc, PRE_SEND_ERRORS)
+    message = f"{method} {redact_url(path)} got no response ({reason})."
+    if not maybe_sent:
+        message += " Nothing was sent."
+    elif method not in IDEMPOTENT_METHODS:
+        message += " " + MAYBE_SENT
+    return NetworkError(message, method=method, url=redact_url(full), reason=reason, maybe_sent=maybe_sent)
 
 
 class APIError(T3Error):

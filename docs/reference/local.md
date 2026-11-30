@@ -11,6 +11,8 @@ All of these are importable from the top-level package (`t3.filter_rows`,
 
 ::: t3api_utils.local.read_rows
 
+::: t3api_utils.local.Row
+
 ::: t3api_utils.local.flatten
 
 ::: t3api_utils.inspect

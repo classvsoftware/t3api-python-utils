@@ -547,16 +547,16 @@ def test_sandbox_false_wins_over_t3_sandbox(sandbox_api: Router, monkeypatch: py
 def test_sandbox_ignores_t3_license(
     sandbox_api: Router, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setenv("T3_LICENSE", "AR1769")
+    monkeypatch.setenv("T3_LICENSE", "LIC-PROD")
     with caplog.at_level("INFO", logger="t3api_utils"):
         client = go(sandbox_api, secret_key="sk-real", sandbox=True)
     assert client.license is None
-    assert "Not using default license AR1769 in the sandbox" in caplog.text
+    assert "Not using default license LIC-PROD in the sandbox" in caplog.text
     assert "Using the Metrc sandbox (sandbox-me.metrc.com)." in caplog.text
 
 
 def test_sandbox_ignores_the_profile_license(sandbox_api: Router, store: Store) -> None:
-    save(store, "default", secret="sk-profile", license="AR1769")
+    save(store, "default", secret="sk-profile", license="LIC-PROD")
     client = go(sandbox_api, sandbox=True)
     assert client.license is None
 
@@ -564,7 +564,7 @@ def test_sandbox_ignores_the_profile_license(sandbox_api: Router, store: Store) 
 def test_sandbox_keeps_an_explicit_license(
     sandbox_api: Router, monkeypatch: pytest.MonkeyPatch, made: list[tuple[T3Client, dict[str, Any]]]
 ) -> None:
-    monkeypatch.setenv("T3_LICENSE", "AR1769")
+    monkeypatch.setenv("T3_LICENSE", "LIC-PROD")
     client = go(sandbox_api, secret_key="sk-real", sandbox=True, license="SF-SBX-1-101")
     assert client.license == "SF-SBX-1-101"
     assert made[0][1]["license"] == "SF-SBX-1-101"

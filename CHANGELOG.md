@@ -1,5 +1,76 @@
 # Changelog
 
+## 2.1.0
+
+Changes from writing and testing the T3 example scripts against 2.0.1.
+
+### Changed
+
+- **A license number the login doesn't have now raises `t3.UnknownLicense`**
+  before anything is sent, on production as well as in the sandbox. 2.0.1
+  only warned, and only in the sandbox. The first call that names a license
+  (with `license=`, `licenses=` or the default license) lists the login's
+  licenses once with `GET /v2/licenses`; `exc.license` and `exc.known` hold
+  the number given and the login's numbers. Every client method is covered,
+  including `bulk()` (checked once, before the first row), `download()`,
+  `report()`, `report_url()` and `client.tag_lists`. The check is skipped
+  where the spec marks `licenseNumber` optional (`/v2/saved-reports`, where it
+  filters), and when the license list can't be loaded.
+- **Network failures raise `t3.NetworkError`**, a `T3Error`, instead of raw
+  `httpx2` exceptions, once retries are used up. The `httpx2` exception is
+  `__cause__`. `maybe_sent` is `False` when the connection failed before the
+  request went out, and the message of a write that may have gone through
+  says to check before sending it again. Code that caught
+  `httpx2.TransportError` (or `ReadTimeout` and the like) around client calls
+  should catch `t3.NetworkError` instead. `client.http` still raises `httpx2`
+  exceptions.
+- **`RowResult.error`** is typed `T3Error | None` (was `APIError | None`), since
+  a row can now hold the `NetworkError` that stopped a run.
+- **`read_rows()` returns `t3.Row` objects**: dicts with a `line` attribute
+  (see Added). They compare equal to plain dicts. A JSON Lines value that
+  isn't an object becomes `{"value": ...}`, as in JSON files.
+- **`read_rows()` skips CSV and TSV lines whose cells are all empty** (`,,,`,
+  which spreadsheets often leave at the end), as it already skipped blank
+  lines. `filter_rows()` match files skip them too, instead of warning that
+  they matched nothing.
+- **Default export names** (`to_csv()` and `to_json()` without a path, or with
+  a folder) use the license only when the rows share one, and `multiple` when
+  they hold several; 2.0 used the first row's. The data model likewise comes
+  from the rows only when they share one, else `rows`.
+
+### Fixed
+
+- **`bulk()` keeps its `log_to` file when a run stops on an exception**: an
+  `AuthError`, a `NetworkError`, Ctrl-C at a prompt or mid-run. The rows being
+  sent are marked `failed` with a message saying they may have gone through
+  (or `not_sent` when nothing was sent, or during validation), every later row
+  is `not_sent`, and the exception is raised again. Before, the file wasn't
+  written at all, so there was no record of which rows had been submitted.
+- **`page_size` is capped at the endpoint's maximum.** `collect()` and
+  `iter_rows()` lower it to the `maximum` the spec declares for an endpoint's
+  `pageSize`, so the default of 100 doesn't get a 400 from endpoints that
+  allow fewer rows per page.
+- **`t3.flatten`** is exported from the top-level package, as the reference
+  docs already said.
+- **`read_rows()` on JSON Lines** failed on files written by
+  `to_json(lines=True)` when a value held U+2028, U+2029 or U+0085: it split
+  lines on those characters too. It now splits on newlines only.
+- **`read_rows()` on a CSV or TSV that starts with blank lines** took the
+  blank line as the header. It now uses the first line with content.
+
+### Added
+
+- **`name=` on `to_csv()` and `to_json()`** replaces the data model part of the
+  default file name: `t3.to_csv(rows, "output/", name="licenses")` writes
+  `output/licenses__<license>__<time>.csv`. It has no effect when the path is a
+  file, so a script can pass its `--output` value through either way.
+- **`Row.line`** on rows from `read_rows()`: the line each row starts on in the
+  file, counting from 1 as a text editor does, for CSV, TSV and JSON Lines
+  (`None` for JSON). It stays right after blank lines and quoted cells that
+  span several lines. Use it in messages such as `f"line {row.line}: ..."`.
+- **`t3.UnknownLicense`, `t3.NetworkError` and `t3.Row`** in the top-level
+  package.
+
 ## 2.0.1
 
 Fixes and additions from porting the T3 example scripts to 2.0. Use this

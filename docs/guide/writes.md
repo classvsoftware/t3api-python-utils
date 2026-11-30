@@ -117,8 +117,10 @@ except t3.ValidationError as exc:
 **Never repeated.** A write is retried only when T3 answered 429 (rate
 limited, so it was rejected) or the connection failed before the request was
 sent. A 5xx or a timeout after sending might mean the write reached Metrc, so
-it's raised to you instead of being sent again. See
-[Retries](errors-and-logging.md#retries).
+it's raised to you instead of being sent again: a timeout raises
+`t3.NetworkError`, whose message says whether the request may have gone
+through. See [Retries](errors-and-logging.md#retries) and
+[Network errors](errors-and-logging.md#network-errors).
 
 ### Uploads
 
@@ -199,8 +201,10 @@ For a `metrc_write` route:
    `on_error="skip"` carries on.
 4. **Return** a `BulkResult`. `log_to=` also writes it to a CSV file.
 
-An `AuthError` stops `bulk()` immediately whatever `on_error` says, since every
-later row would fail the same way.
+An `AuthError` or a `NetworkError` stops `bulk()` immediately whatever
+`on_error` says, since every later row would fail the same way. The license is
+checked once, before any row is sent: a license the login doesn't have raises
+[`UnknownLicense`](errors-and-logging.md#unknown-licenses).
 
 ### Asking before submitting
 
@@ -278,14 +282,34 @@ results and decide in between without that, use
 | `valid` | Passed validation (the dry run's static checks) and wasn't submitted (yet). It doesn't mean Metrc will accept it. |
 | `invalid` | Failed validation. `message` says why. |
 | `submitted` | Sent with `submit=true` and accepted. |
-| `failed` | Sent with `submit=true` and rejected. `message` says why. |
-| `not_sent` | Never sent, because an earlier row failed with `on_error="stop"`. |
+| `failed` | Sent with `submit=true` and rejected, or sent and never answered (see below). `message` says which. |
+| `not_sent` | Never sent: an earlier row failed with `on_error="stop"`, or the run [stopped early](#when-a-run-stops-early). |
+
+### When a run stops early
+
+An exception can stop a run partway: an `AuthError`, a `NetworkError` (a
+timeout or a dropped connection), Ctrl-C. `bulk()` still writes `log_to`
+before the exception reaches your script, so you know which rows were
+submitted and which weren't:
+
+| Row | Status | Message |
+|---|---|---|
+| Already submitted | `submitted` | The server's answer. |
+| Being submitted when it stopped | `failed` | Why, and that **the request may have gone through**: check before sending it again. |
+| The same, when the connection failed before anything was sent | `not_sent` | `... Nothing was sent.` |
+| The same, when the server refused it (`AuthError`) | `failed` | The server's reason. |
+| Being validated when it stopped | `not_sent` | `Validation stopped here (...). Nothing was submitted.` |
+| Every later row | `not_sent` | Unchanged. |
+
+To carry on, remove the `submitted` rows from the input (and any `failed` row
+you've confirmed went through) and run it again. `RowResult.error` holds the
+`T3Error` that stopped the run, when it was one (for Ctrl-C it's `None`).
 
 ### BulkResult
 
 | Member | What it gives you |
 |---|---|
-| `rows` (or iterate the result) | One `RowResult` per input row, in input order, with `index`, `row`, `status`, `message`, `data` and `error` (the `APIError`, if any). |
+| `rows` (or iterate the result) | One `RowResult` per input row, in input order, with `index`, `row`, `status`, `message`, `data` and `error` (the `T3Error` behind an `invalid` or `failed` row, if any). |
 | `ok` | `True` when no row was invalid or failed. |
 | `submitted` | `True` if the submit pass ran. |
 | `invalid`, `failed` | The rows with that status. |

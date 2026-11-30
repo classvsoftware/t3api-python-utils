@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 import threading
 from collections.abc import Callable, Iterator
@@ -15,6 +16,8 @@ from t3api_utils import _console
 from t3api_utils.auth.credentials import SecretKeyAuth
 from t3api_utils.client import T3Client
 from t3api_utils.errors import NotFound, ServerError, SpecError
+from t3api_utils.spec.loader import bundled_spec
+from t3api_utils.spec.registry import Registry
 from tests.conftest import Router, paginated
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -209,6 +212,60 @@ def test_default_page_size_is_100(client: T3Client, router: Router) -> None:
     router.add("GET", "/v2/items", handler=paginated(ROWS))
     client.collect("METRC_ACTIVE_ITEMS", license="LIC-1", progress=False)
     assert router.calls[0].url.params["pageSize"] == "100"
+
+
+def test_page_size_passes_through_without_a_declared_maximum(client: T3Client, router: Router) -> None:
+    router.add("GET", "/v2/items", handler=paginated(ROWS))
+    client.collect("METRC_ACTIVE_ITEMS", license="LIC-1", page_size=500, progress=False)
+    assert router.calls[0].url.params["pageSize"] == "500"
+
+
+SUPER = "/v2/packages/active/super"
+
+
+def spec_with_page_size_maximum(maximum: Any) -> Registry:
+    """The bundled spec, with ``maximum`` declared on the super packages route's pageSize."""
+    raw = copy.deepcopy(bundled_spec())
+    op = raw["paths"][SUPER]["get"]
+    page_size = {"name": "pageSize", "in": "query", "schema": {"type": "integer", "default": 100, "maximum": maximum}}
+    op["parameters"] = [
+        page_size if p.get("$ref", "").endswith("/CollectionPageSize") else p for p in op["parameters"]
+    ]
+    return Registry(raw)
+
+
+@pytest.mark.parametrize(
+    ("page_size", "sent"),
+    [(100, "50"), (200, "50"), (50, "50"), (20, "20")],
+)
+def test_page_size_is_capped_at_the_spec_maximum(
+    client: T3Client, router: Router, page_size: int, sent: str
+) -> None:
+    client._registry = spec_with_page_size_maximum(50)
+    router.add("GET", SUPER, handler=paginated(ROWS))
+    assert client.collect(SUPER, license="LIC-1", page_size=page_size, progress=False) == ROWS
+    assert {r.url.params["pageSize"] for r in router.calls} == {sent}
+
+
+def test_default_page_size_is_capped_and_logged(
+    client: T3Client, router: Router, caplog: pytest.LogCaptureFixture
+) -> None:
+    client._registry = spec_with_page_size_maximum(50)
+    router.add("GET", SUPER, handler=paginated(ROWS))
+    with caplog.at_level(logging.DEBUG, logger="t3api_utils"):
+        client.collect(SUPER, license="LIC-1", progress=False)
+        rows = list(client.iter_rows(SUPER, license="LIC-1"))
+    assert rows == ROWS
+    assert {r.url.params["pageSize"] for r in router.calls} == {"50"}
+    assert "GET /v2/packages/active/super (METRC_ACTIVE_SUPERPACKAGES) allows at most 50 rows per page; using 50." in caplog.text
+
+
+@pytest.mark.parametrize("maximum", ["50", True, None])
+def test_a_maximum_that_is_not_a_number_is_ignored(client: T3Client, router: Router, maximum: Any) -> None:
+    client._registry = spec_with_page_size_maximum(maximum)
+    router.add("GET", SUPER, handler=paginated(ROWS))
+    client.collect(SUPER, license="LIC-1", page_size=200, progress=False)
+    assert router.calls[0].url.params["pageSize"] == "200"
 
 
 def test_page_size_skipped_when_endpoint_has_none(client: T3Client, router: Router) -> None:

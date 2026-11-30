@@ -190,7 +190,10 @@ If T3 added the endpoint recently, `t3api spec refresh` picks it up.
 
 `client.http` is the underlying `httpx2.Client`, already configured with your
 credential, the base URL, retries, rate limiting and HTTP logging. Use it for
-routes that aren't in the published spec, or when you want the raw response:
+routes that aren't in the published spec, or when you want the raw response.
+It's plain `httpx2`, so it skips the spec and license checks, an error status
+doesn't raise until you call `raise_for_status()`, and a network failure
+raises `httpx2`'s own exceptions rather than `t3.NetworkError`:
 
 ```python
 response = client.http.get("/v2/anything-new", params={"licenseNumber": "LIC-00001"})

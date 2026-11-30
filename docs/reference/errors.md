@@ -14,6 +14,8 @@ gets retried.
         - NotInteractive
         - SpecError
         - UnknownEndpoint
+        - UnknownLicense
+        - NetworkError
         - APIError
         - AuthError
         - NotFound

@@ -35,7 +35,7 @@ client.collect(
 | `filter_logic` | `"and"` (the server's default: every filter must match) or `"or"` (any). |
 | `sort` | `field:asc` or `field:desc`. One field, root level only. |
 | `mask` | Fields to return, as a list or comma-separated string. Dotted paths such as `item.name` work. Smaller rows load faster. |
-| `page_size` | Rows per request. Default 100; the server allows up to 500 on most collections, which means fewer requests. |
+| `page_size` | Rows per request. Default 100; the server allows up to 500 on most collections, which means fewer requests. Some, super collections among them, allow fewer: when the spec declares an endpoint's maximum, a larger `page_size` is lowered to it. |
 | `progress` | Show a progress bar. On by default when stderr is a terminal. |
 | `params` | Any other query parameters, by their spec names. |
 
@@ -175,6 +175,11 @@ copy of the spec is behind the server.
 (`connect(license=...)`, `T3_LICENSE`, or the profile's). It's filled in only
 for endpoints that require a `licenseNumber`. A license passed in the call
 always wins.
+
+Before the first request that names a license, the client lists the login's
+licenses once (`GET /v2/licenses`). A license that isn't one of them, such as
+a typo, raises `t3.UnknownLicense` before anything is sent. See
+[Unknown licenses](errors-and-logging.md#unknown-licenses).
 
 ```python
 client = t3.connect(license="LIC-00001")

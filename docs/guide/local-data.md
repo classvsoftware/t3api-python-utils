@@ -72,7 +72,7 @@ t3.to_json(rows, "packages.jsonl", lines=True)
 
 Both return the `Path` they wrote, and create missing folders.
 
-**`to_csv(rows, path=None, *, columns=None, strip_empty=False)`**
+**`to_csv(rows, path=None, *, columns=None, strip_empty=False, name=None)`**
 
 - Nested objects become dotted columns: `item.name`, `item.productCategoryName`.
 - Lists are written as JSON text, so they can be parsed back.
@@ -85,7 +85,16 @@ Both return the `Path` they wrote, and create missing folders.
 - The file is UTF-8 with a byte-order mark, so Excel on Windows opens it
   without garbling accents and symbols.
 
-**`to_json(rows, path=None, *, lines=False)`**
+The same flattening is available on its own as `t3.flatten(row)`, for
+example to write rows to CSV one at a time while streaming with
+[`iter_rows()`](collections.md):
+
+```python
+t3.flatten({"label": "PKG-A", "item": {"name": "Blue Dream"}, "tags": ["a"]})
+# {"label": "PKG-A", "item.name": "Blue Dream", "tags": '["a"]'}
+```
+
+**`to_json(rows, path=None, *, lines=False, name=None)`**
 
 - Indented JSON, exactly as the API returned it (no flattening).
 - `lines=True` writes JSON Lines: one object per line, which is easier to
@@ -93,8 +102,21 @@ Both return the `Path` they wrote, and create missing folders.
 - It also accepts a single dict.
 
 **Default file names.** Leave `path` out and the file goes in the current
-folder, named from the first row's data model and license plus the time, for
-example `MetrcPackage__LIC-00001__2026-11-23T14-05-09.csv`.
+folder, named `<data model>__<license>__<time>`, for example
+`MetrcPackage__LIC-00001__2026-11-23T14-05-09.csv`:
+
+- The data model is used when every row has the same `dataModel`. Otherwise,
+  or when the rows have none (license lists, search results), it's `rows`.
+- The license is used when every row that has a `licenseNumber` has the same
+  one. Rows from several licenses give `multiple`. When no row has one, the
+  part is left out.
+
+`name=` replaces the data model part, which helps for rows that have none:
+
+```python
+t3.to_csv(client.licenses(), "output/", name="licenses")
+# output/licenses__multiple__2026-11-23T14-05-09.csv
+```
 
 **A folder as the path.** Pass a folder that exists, or a path ending in `/`,
 and the file gets the default name inside it. The folder is created if needed:
@@ -102,6 +124,13 @@ and the file gets the default name inside it. The folder is created if needed:
 ```python
 t3.to_csv(rows, "output/")      # output/MetrcPackage__LIC-00001__2026-11-23T14-05-09.csv
 t3.to_json(rows, "output/", lines=True)
+```
+
+`name=` only shapes the default name, so a file path ignores it. A script can
+pass its `--output` value straight through, whether that's a folder or a file:
+
+```python
+t3.to_csv(rows, args.output, name="packages")   # "output/" or "packages.csv"
 ```
 
 ## Reading files back
@@ -113,7 +142,25 @@ rows = t3.read_rows("packages.json")
 ```
 
 A JSON file holding a T3 response envelope (`{"data": [...], ...}`) gives you
-its `data`. Values read from CSV are strings.
+its `data`. Values read from CSV are strings. Blank lines, and lines whose
+cells are all empty (`,,,`, which spreadsheets often leave at the end), are
+skipped.
+
+Each row is a `t3.Row`: a plain dict that also has a `line` attribute, the
+line it starts on in the file, counting from 1 as a text editor does. Use it
+in messages about the input:
+
+```python
+for row in t3.read_rows("adjustments.csv"):
+    if not row.get("label"):
+        print(f"line {row.line}: no label")
+```
+
+The number stays right after skipped lines and after a quoted cell that spans
+several lines (where a spreadsheet would show one row for several lines).
+JSON Lines rows get their line too; rows from a JSON file have `line=None`.
+A `Row` compares equal to a dict with the same items, and copies made with
+`dict(row)` are plain dicts.
 
 ## The inspector
 

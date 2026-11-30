@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import os
 import logging
+import pickle
 import re
 from datetime import datetime
 from pathlib import Path
@@ -13,8 +15,10 @@ from typing import Any
 
 import pytest
 
+import t3api_utils as t3
 from t3api_utils import local
 from t3api_utils.local import (
+    Row,
     filter_rows,
     flatten,
     get_path,
@@ -416,3 +420,148 @@ def test_to_json_into_a_folder(tmp_path: Path) -> None:
 def test_a_file_path_without_a_slash_is_still_a_file(tmp_path: Path) -> None:
     target = to_csv(ITEM_ROWS, tmp_path / "new-name")
     assert target == tmp_path / "new-name" and target.is_file()
+
+
+# --------------------------------------------------------------------------- default names and name=
+
+STAMP = r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}"
+
+
+def test_default_name_uses_a_license_only_when_every_row_shares_it() -> None:
+    one = [{"dataModel": "ITEM", "licenseNumber": "LIC-1"}, {"dataModel": "ITEM", "licenseNumber": "LIC-1"}]
+    assert re.fullmatch(rf"ITEM__LIC-1__{STAMP}\.csv", str(local.default_path(one, "csv")))
+    several = [{"dataModel": "ITEM", "licenseNumber": "LIC-1"}, {"dataModel": "ITEM", "licenseNumber": "LIC-2"}]
+    assert re.fullmatch(rf"ITEM__multiple__{STAMP}\.csv", str(local.default_path(several, "csv")))
+    # Rows without a license don't count against the one the others share.
+    partly: list[dict[str, Any]] = [{"licenseNumber": "LIC-1"}, {"licenseNumber": ""}, {"id": 3}]
+    assert re.fullmatch(rf"rows__LIC-1__{STAMP}\.csv", str(local.default_path(partly, "csv")))
+
+
+def test_default_name_uses_a_data_model_only_when_every_row_shares_it() -> None:
+    mixed = [{"dataModel": "ITEM"}, {"dataModel": "PACKAGE"}]
+    assert re.fullmatch(rf"rows__{STAMP}\.json", str(local.default_path(mixed, "json")))
+
+
+def test_default_name_ignores_rows_that_are_not_objects() -> None:
+    values: Any = ["a", 1]
+    assert re.fullmatch(rf"rows__{STAMP}\.json", str(local.default_path(values, "json")))
+    assert to_json(values, "out/").name.startswith("rows__")
+
+
+def test_name_replaces_the_data_model(isolated: Path) -> None:
+    licenses = [{"licenseNumber": "LIC-1", "licenseName": "One"}, {"licenseNumber": "LIC-2", "licenseName": "Two"}]
+    target = to_csv(licenses, "output/", name="licenses")
+    assert target.parent == Path("output")
+    assert re.fullmatch(rf"licenses__multiple__{STAMP}\.csv", target.name)
+    in_cwd = to_csv(ITEM_ROWS, name="items export")
+    assert re.fullmatch(rf"items_export__LIC-9__{STAMP}\.csv", str(in_cwd))
+    hits = to_json([{"score": 1}], "output/", name="search", lines=True)
+    assert re.fullmatch(rf"search__{STAMP}\.jsonl", hits.name)
+
+
+def test_name_is_ignored_with_a_file_path(tmp_path: Path) -> None:
+    # Scripts pass their --output value through, folder or file.
+    target = to_csv(ITEM_ROWS, tmp_path / "chosen.csv", name="items")
+    assert target == tmp_path / "chosen.csv"
+    assert to_json(ITEM_ROWS, tmp_path / "chosen.json", name="items") == tmp_path / "chosen.json"
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_an_empty_name_raises(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ValueError, match="name= is empty"):
+        to_csv(ITEM_ROWS, "output/", name=name)
+    with pytest.raises(ValueError, match="name= is empty"):
+        to_json(ITEM_ROWS, tmp_path / "file.json", name=name)
+
+
+# --------------------------------------------------------------------------- Row and line numbers
+
+
+def test_rows_from_a_csv_know_their_lines(tmp_path: Path) -> None:
+    text = (
+        "label,note\n"  # 1
+        "PKG-A,plain\n"  # 2
+        "\n"  # 3 (blank)
+        'PKG-B,"two\n'  # 4
+        'lines"\n'  # 5
+        ",,\n"  # 6 (only empty cells)
+        " , \n"  # 7 (only blanks)
+        "PKG-C,last\n"  # 8
+    )
+    rows = read_rows(write(tmp_path / "in.csv", text))
+    assert rows == [
+        {"label": "PKG-A", "note": "plain"},
+        {"label": "PKG-B", "note": "two\nlines"},
+        {"label": "PKG-C", "note": "last"},
+    ]
+    assert [r.line for r in rows] == [2, 4, 8]
+    assert all(isinstance(r, Row) and isinstance(r, dict) for r in rows)
+
+
+def test_a_header_after_blank_lines(tmp_path: Path) -> None:
+    rows = read_rows(write(tmp_path / "in.tsv", "\n\nlabel\tqty\nA\t1\n"))
+    assert rows == [{"label": "A", "qty": "1"}]
+    assert rows[0].line == 4
+
+
+def test_short_and_long_csv_rows_match_dictreader(tmp_path: Path) -> None:
+    path = write(tmp_path / "in.csv", "a,b,c\n1\n1,2,3,4,5\n")
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        expected = [dict(r) for r in csv.DictReader(handle)]
+    assert read_rows(path) == expected == [{"a": "1", "b": None, "c": None}, {"a": "1", "b": "2", "c": "3", None: ["4", "5"]}]
+
+
+def test_empty_csv_files(tmp_path: Path) -> None:
+    assert read_rows(write(tmp_path / "empty.csv", "")) == []
+    assert read_rows(write(tmp_path / "blank.csv", "\n,,\n")) == []
+    assert read_rows(write(tmp_path / "header.csv", "a,b\n")) == []
+
+
+def test_crlf_line_endings_count_once(tmp_path: Path) -> None:
+    path = tmp_path / "in.csv"
+    path.write_bytes(b"a\r\n1\r\n\r\n2\r\n")
+    assert [r.line for r in read_rows(path)] == [2, 4]
+
+
+def test_jsonl_rows_know_their_lines(tmp_path: Path) -> None:
+    rows = read_rows(write(tmp_path / "a.jsonl", '{"a": 1}\n\n{"a": 2}\n[1, 2]\n'))
+    assert rows == [{"a": 1}, {"a": 2}, {"value": [1, 2]}]
+    assert [r.line for r in rows] == [1, 3, 4]
+
+
+def test_jsonl_round_trip_with_unicode_line_separators(tmp_path: Path) -> None:
+    rows = [{"note": "a b"}, {"note": "c\x85d"}, {"note": "e f"}]
+    back = read_rows(to_json(rows, tmp_path / "r.jsonl", lines=True))
+    assert back == rows
+    assert [r.line for r in back] == [1, 2, 3]
+
+
+def test_json_rows_have_no_line(tmp_path: Path) -> None:
+    rows = read_rows(write(tmp_path / "a.json", '{"data": [{"a": 1}, 2]}'))
+    assert rows == [{"a": 1}, {"value": 2}]
+    assert [r.line for r in rows] == [None, None]
+
+
+def test_row_is_a_dict() -> None:
+    row = Row({"a": 1}, line=7)
+    assert row == {"a": 1}
+    assert row.line == 7
+    assert Row().line is None and Row() == {}
+    assert type(dict(row)) is dict and type(row.copy()) is dict
+    assert json.dumps(row) == '{"a": 1}'
+    copied = copy.copy(row)
+    assert copied == row and copied.line == 7
+    assert pickle.loads(pickle.dumps(row)).line == 7
+
+
+def test_filter_rows_skips_empty_lines_in_the_match_file(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    path = write(tmp_path / "m.csv", "label\nPKG-A\n,\n\nPKG-C\n")
+    with caplog.at_level(logging.WARNING, logger="t3api_utils"):
+        assert [r["id"] for r in filter_rows(ROWS, path)] == [1, 3]
+    assert "found no row" not in caplog.text
+
+
+def test_flatten_is_exported() -> None:
+    assert t3.flatten is local.flatten
+    assert t3.Row is local.Row
+    assert {"flatten", "Row"} <= set(t3.__all__)

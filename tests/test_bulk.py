@@ -15,7 +15,7 @@ import pytest
 from t3api_utils import _console
 from t3api_utils.auth.credentials import SecretKeyAuth
 from t3api_utils.client import T3Client
-from t3api_utils.errors import AuthError, NotInteractive, SpecError, ValidationError
+from t3api_utils.errors import AuthError, NetworkError, NotInteractive, SpecError, ValidationError
 from t3api_utils.spec.registry import Param
 from t3api_utils.writes import BulkResult, RowResult
 from tests.conftest import Router
@@ -636,3 +636,236 @@ def test_ask_lists_several_default_licenses(router: Router, asked: Asked) -> Non
     c.bulk(DISCONTINUE, rows(1), submit="ask")
     assert asked.questions == [("Submit 1 row(s) to Metrc for LIC-A?", False)]
     c.close()
+
+
+# --------------------------------------------------------------------------- stopping on an exception
+
+
+@dataclass
+class Exploding:
+    """POST /v2/items/discontinue that raises ``error`` for one id, on validation or on submit."""
+
+    error: BaseException | type[httpx2.RequestError]
+    on: int
+    on_submit: bool = True
+    seen: list[tuple[bool, int]] = field(default_factory=list)
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        item_id = int(body["id"])
+        submit = request.url.params.get("submit") == "true"
+        self.seen.append((submit, item_id))
+        if item_id == self.on and submit == self.on_submit:
+            if isinstance(self.error, type):
+                raise self.error("timed out", request=request)
+            raise self.error
+        return httpx2.Response(200, json={"message": "Success" if submit else "Dry run"})
+
+
+def read_log(path: Path) -> list[tuple[str, str, str]]:
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return [(r["index"], r["status"], r["message"]) for r in csv.DictReader(handle)]
+
+
+@pytest.fixture
+def log(tmp_path: Path) -> Path:
+    return tmp_path / "logs" / "results.csv"
+
+
+def test_a_timeout_mid_submit_still_writes_the_log(
+    client: T3Client, router: Router, log: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake = Exploding(httpx2.ReadTimeout, on=2)
+    router.add("POST", DISCONTINUE, handler=fake)
+    with pytest.raises(NetworkError) as info:
+        client.bulk(DISCONTINUE, rows(1, 2, 3, 4), license="LIC-1", submit=True, log_to=log)
+    may_have = (
+        "POST /v2/items/discontinue got no response (ReadTimeout: timed out). "
+        "The request may have gone through: check before sending it again."
+    )
+    assert read_log(log) == [
+        ("0", "submitted", "Success"),
+        ("1", "failed", may_have),
+        ("2", "not_sent", "Dry run"),
+        ("3", "not_sent", "Dry run"),
+    ]
+    assert [s for s in fake.seen if s[0]] == [(True, 1), (True, 2)]  # the timed-out write isn't retried
+    assert info.value.maybe_sent is True
+    assert f"Stopped early. The results so far are in {log}." in caplog.text
+
+
+def test_a_connect_error_mid_submit_marks_the_row_not_sent(client: T3Client, router: Router, log: Path) -> None:
+    router.add("POST", DISCONTINUE, handler=Exploding(httpx2.ConnectError, on=2))
+    with pytest.raises(NetworkError):
+        client.bulk(DISCONTINUE, rows(1, 2, 3), license="LIC-1", submit=True, log_to=log)
+    logged = read_log(log)
+    assert [status for _, status, _ in logged] == ["submitted", "not_sent", "not_sent"]
+    assert logged[1][2].endswith("Nothing was sent.")
+
+
+def test_an_auth_error_mid_submit_writes_the_log(client: T3Client, router: Router, log: Path) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        submit = request.url.params.get("submit") == "true"
+        if submit and json.loads(request.content)["id"] == 2:
+            return httpx2.Response(401, json={"detail": "key revoked"})
+        return httpx2.Response(200, json={"message": "Success" if submit else "Dry run"})
+
+    router.add("POST", DISCONTINUE, handler=handler)
+    with pytest.raises(AuthError):
+        client.bulk(DISCONTINUE, rows(1, 2, 3), license="LIC-1", submit=True, log_to=log)
+    # The server refused it, so no "may have gone through".
+    assert read_log(log) == [
+        ("0", "submitted", "Success"),
+        ("1", "failed", "key revoked"),
+        ("2", "not_sent", "Dry run"),
+    ]
+
+
+def test_ctrl_c_mid_submit_writes_the_log(client: T3Client, router: Router, log: Path) -> None:
+    router.add("POST", DISCONTINUE, handler=Exploding(KeyboardInterrupt(), on=2))
+    with pytest.raises(KeyboardInterrupt):
+        client.bulk(DISCONTINUE, rows(1, 2, 3), license="LIC-1", submit=True, log_to=log)
+    assert read_log(log) == [
+        ("0", "submitted", "Success"),
+        (
+            "1",
+            "failed",
+            "Stopped (KeyboardInterrupt). The request may have gone through: check before sending it again.",
+        ),
+        ("2", "not_sent", "Dry run"),
+    ]
+
+
+def test_an_unexpected_error_mid_submit_keeps_its_message(client: T3Client, router: Router) -> None:
+    captured: list[BulkResult] = []
+    original = BulkResult.to_csv
+
+    def capture(self: BulkResult, path: str | Path) -> Path:
+        captured.append(self)
+        return original(self, path)
+
+    router.add("POST", DISCONTINUE, handler=Exploding(RuntimeError("disk full"), on=1))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(BulkResult, "to_csv", capture)
+        with pytest.raises(RuntimeError):
+            client.bulk(DISCONTINUE, rows(1, 2), license="LIC-1", submit=True, log_to="r.csv")
+    row = captured[0].rows[0]
+    assert row.status == "failed"
+    assert row.message == (
+        "Stopped (RuntimeError: disk full). The request may have gone through: check before sending it again."
+    )
+    assert row.error is None  # only T3Error exceptions are kept on the row
+    assert captured[0].rows[1].status == "not_sent"
+
+
+def test_rows_after_a_stopped_batch_are_not_sent(client: T3Client, router: Router, log: Path) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        if request.url.params.get("submit") == "true" and {r["id"] for r in body} & {3}:
+            raise httpx2.ReadTimeout("timed out", request=request)
+        return httpx2.Response(200, json={"message": "ok"})
+
+    router.add("POST", CHANGE_LOCATIONS, handler=handler)
+    with pytest.raises(NetworkError):
+        client.bulk(CHANGE_LOCATIONS, rows(1, 2, 3, 4, 5, 6), license="LIC-1", submit=True, batch_size=2, log_to=log)
+    assert [status for _, status, _ in read_log(log)] == [
+        "submitted", "submitted", "failed", "failed", "not_sent", "not_sent",
+    ]  # fmt: skip
+
+
+def test_ctrl_c_during_validation_writes_the_log(client: T3Client, router: Router, log: Path) -> None:
+    fake = Exploding(KeyboardInterrupt(), on=2, on_submit=False)
+    router.add("POST", DISCONTINUE, handler=fake)
+    with pytest.raises(KeyboardInterrupt):
+        client.bulk(DISCONTINUE, rows(1, 2, 3), license="LIC-1", submit=True, log_to=log)
+    assert read_log(log) == [
+        ("0", "valid", "Dry run"),
+        ("1", "not_sent", "Validation stopped here (KeyboardInterrupt). Nothing was submitted."),
+        ("2", "not_sent", ""),
+    ]
+    assert [s for s in fake.seen if s[0]] == []
+
+
+def test_a_timeout_during_validation_says_nothing_was_submitted(
+    client: T3Client, router: Router, log: Path
+) -> None:
+    router.add("POST", DISCONTINUE, handler=Exploding(httpx2.ReadTimeout, on=1, on_submit=False))
+    with pytest.raises(NetworkError):
+        client.bulk(DISCONTINUE, rows(1, 2), license="LIC-1", submit=True, log_to=log)
+    assert read_log(log)[0] == (
+        "0",
+        "not_sent",
+        "Validation stopped here (no response, ReadTimeout: timed out). Nothing was submitted.",
+    )
+
+
+def test_an_auth_error_during_validation_writes_the_log(
+    client: T3Client, api: FakeDiscontinue, log: Path
+) -> None:
+    api.unauthorized = {2}
+    with pytest.raises(AuthError) as info:
+        client.bulk(DISCONTINUE, rows(1, 2, 3), license="LIC-1", submit=True, log_to=log)
+    assert read_log(log) == [
+        ("0", "valid", "Dry run"),
+        ("1", "not_sent", "Validation stopped here (key revoked). Nothing was submitted."),
+        ("2", "not_sent", ""),
+    ]
+    assert info.value.status_code == 401
+
+
+def test_ctrl_c_at_the_submit_prompt_writes_the_log(
+    client: T3Client, api: FakeDiscontinue, log: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupt(text: str, *, default: bool = True) -> bool:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(_console, "is_interactive", lambda: True)
+    monkeypatch.setattr(_console, "confirm", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        client.bulk(DISCONTINUE, rows(1, 2), license="LIC-1", submit="ask", log_to=log)
+    assert [status for _, status, _ in read_log(log)] == ["valid", "valid"]
+    assert api.submits == []
+
+
+def test_an_error_on_an_immediate_route_writes_the_log(client: T3Client, router: Router, log: Path) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ReadTimeout("timed out", request=request)
+
+    router.add("POST", "/v2/tag-lists", handler=handler)
+    with pytest.raises(NetworkError):
+        client.bulk("/v2/tag-lists", [{"name": "a"}, {"name": "b"}], confirm=True, log_to=log)
+    assert [status for _, status, _ in read_log(log)] == ["failed", "not_sent"]
+
+
+def test_a_failure_writing_the_log_does_not_hide_the_error(
+    client: T3Client, router: Router, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    router.add("POST", DISCONTINUE, handler=Exploding(httpx2.ReadTimeout, on=1))
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_text("")
+    with pytest.raises(NetworkError):
+        client.bulk(DISCONTINUE, rows(1), license="LIC-1", submit=True, log_to=blocker / "results.csv")
+    assert "Couldn't write the bulk results to" in caplog.text
+
+
+def test_no_log_to_means_nothing_is_written(client: T3Client, router: Router, tmp_path: Path) -> None:
+    router.add("POST", DISCONTINUE, handler=Exploding(httpx2.ReadTimeout, on=1))
+    with pytest.raises(NetworkError):
+        client.bulk(DISCONTINUE, rows(1), license="LIC-1", submit=True)
+    assert list(tmp_path.glob("**/*.csv")) == []
+
+
+def test_network_error_is_kept_on_the_row(client: T3Client, router: Router) -> None:
+    captured: list[BulkResult] = []
+    original = BulkResult.to_csv
+
+    def capture(self: BulkResult, path: str | Path) -> Path:
+        captured.append(self)
+        return original(self, path)
+
+    router.add("POST", DISCONTINUE, handler=Exploding(httpx2.ReadTimeout, on=1))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(BulkResult, "to_csv", capture)
+        with pytest.raises(NetworkError) as info:
+            client.bulk(DISCONTINUE, rows(1), license="LIC-1", submit=True, log_to="r.csv")
+    assert captured[0].rows[0].error is info.value

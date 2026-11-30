@@ -1,6 +1,6 @@
 [project]
 name = "t3api-utils"
-version = "2.0.1"
+version = "2.1.0"
 description = "Secret-key auth, collection loading, reports and tag lists for the T3 API"
 authors = [{ name = "Matt Frisbie", email = "matt@classvsoftware.com" }]
 readme = "README.md"
@@ -68,6 +68,7 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
     "sandbox: live tests against the T3 sandbox; need T3_SMOKE_SECRET_KEY",
+    "license_check: keep the client's license check (GET /v2/licenses) on",
 ]
 filterwarnings = ["error"]
 

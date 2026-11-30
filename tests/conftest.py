@@ -7,7 +7,9 @@ Every test runs with:
 * an in-memory keyring,
 * the current directory set to a temp dir,
 * no terminal (``_console.is_interactive()`` is False) unless a test patches it,
-* ``time.sleep`` replaced with a recorder, so retries don't wait.
+* ``time.sleep`` replaced with a recorder, so retries don't wait,
+* the client's license check off (no ``GET /v2/licenses`` before the first
+  call that names a license), unless the test is marked ``license_check``.
 """
 
 from __future__ import annotations
@@ -84,6 +86,16 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     recorded: list[float] = []
     monkeypatch.setattr(time, "sleep", lambda seconds: recorded.append(seconds))
     return recorded
+
+
+@pytest.fixture(autouse=True)
+def no_license_check(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most tests count or index ``router.calls``; the license list would shift them.
+
+    Tests of the check itself are marked ``@pytest.mark.license_check``.
+    """
+    if request.node.get_closest_marker("license_check") is None:
+        monkeypatch.setattr(T3Client, "_known_licenses", lambda self: frozenset())
 
 
 Handler = Callable[[httpx2.Request], httpx2.Response]

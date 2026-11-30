@@ -25,6 +25,7 @@ from t3api_utils.errors import (
     APIError,
     AuthError,
     AuthRequired,
+    NetworkError,
     NotFound,
     NotInteractive,
     RateLimited,
@@ -33,9 +34,10 @@ from t3api_utils.errors import (
     T3Error,
     TagListResolveError,
     UnknownEndpoint,
+    UnknownLicense,
     ValidationError,
 )
-from t3api_utils.local import filter_rows, read_rows, to_csv, to_json
+from t3api_utils.local import Row, filter_rows, flatten, read_rows, to_csv, to_json
 from t3api_utils.pickers import choose, pick_file
 from t3api_utils.prompts import ask, confirm
 from t3api_utils.spec.registry import Endpoint
@@ -71,9 +73,11 @@ __all__ = [
     "BearerAuth",
     "BulkResult",
     "Endpoint",
+    "NetworkError",
     "NotFound",
     "NotInteractive",
     "RateLimited",
+    "Row",
     "RowResult",
     "SecretKeyAuth",
     "ServerError",
@@ -83,6 +87,7 @@ __all__ = [
     "TagList",
     "TagListResolveError",
     "UnknownEndpoint",
+    "UnknownLicense",
     "ValidationError",
     "WriteResult",
     "__version__",
@@ -91,6 +96,7 @@ __all__ = [
     "confirm",
     "connect",
     "filter_rows",
+    "flatten",
     "inspect",
     "pick_file",
     "read_rows",

@@ -626,13 +626,13 @@ def sandbox_routes(api: Router) -> None:
 
 def test_whoami_with_sandbox_shows_it(api: Router) -> None:
     sandbox_routes(api)
-    save_profile("default", license="AR1769")
+    save_profile("default", license="LIC-PROD")
     result = invoke("--sandbox", "whoami")
     assert result.exit_code == 0
     lines = result.stdout.splitlines()
     assert any("sandbox" in line and "yes" in line for line in lines)
     assert "sandbox-me.metrc.com" in result.stdout
-    assert not any("default license" in line and "AR1769" in line for line in lines)
+    assert not any("default license" in line and "LIC-PROD" in line for line in lines)
     whoami = api.requests("GET", "/v2/auth/whoami")[-1]
     assert whoami.headers["Authorization"] == "Bearer sandbox.jwt.token"
 

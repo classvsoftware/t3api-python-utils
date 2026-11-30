@@ -25,7 +25,8 @@ How to run it:
   `T3_SECRET_KEY` works here too.
 - **Licenses.** `--license` / `-l` takes a license number. On `pull` and
   `report`, repeat it for several licenses. Leave it out to use the profile's
-  default license.
+  default license. A license the login doesn't have is an error, before
+  anything is sent.
 - **Output.** Data (tables, IDs, URLs) goes to stdout. Messages, prompts and
   progress go to stderr, so `t3api ... > file` captures only the data.
 - **Exit codes.** 0 on success, 1 on an error (with a red ✗ message), 130 when
@@ -162,7 +163,7 @@ or opens it in the inspector.
 | `-f`, `--filter` | `field__op:value`. Repeat for several (all must match). |
 | `--sort` | `field:asc` or `field:desc`. |
 | `--mask` | Comma-separated fields to return. |
-| `-o`, `--output` | File to write. `.json` writes JSON, `.jsonl` JSON Lines, anything else CSV. Without it, a CSV named after the data model, license and time. |
+| `-o`, `--output` | File to write. `.json` writes JSON, `.jsonl` JSON Lines, anything else CSV. Without it, a CSV named after the data model, license (`multiple` for several) and time. |
 | `--inspect` | Open the rows in the inspector instead of writing a file (needs `[tui]`). |
 
 ```bash

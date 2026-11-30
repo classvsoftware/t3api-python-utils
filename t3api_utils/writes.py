@@ -23,7 +23,7 @@ import httpx2
 from rich.markup import escape
 
 from t3api_utils import _console
-from t3api_utils.errors import APIError, AuthError, NotInteractive
+from t3api_utils.errors import MAYBE_SENT, APIError, AuthError, NetworkError, NotInteractive, T3Error
 
 if TYPE_CHECKING:
     from t3api_utils.client import T3Client
@@ -64,6 +64,8 @@ class RowResult:
 
     ``status`` is ``valid`` (passed the dry run's static checks, not
     submitted), ``invalid``, ``submitted``, ``failed`` or ``not_sent``.
+    ``error`` is the exception behind an ``invalid`` or ``failed`` row, or
+    behind the row a run stopped on.
     """
 
     index: int
@@ -71,7 +73,7 @@ class RowResult:
     status: RowStatus = "not_sent"
     message: str | None = None
     data: Any = None
-    error: APIError | None = field(default=None, repr=False)
+    error: T3Error | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -99,7 +101,7 @@ class BulkResult:
 
     @property
     def failed(self) -> list[RowResult]:
-        """Rows whose submit the server rejected."""
+        """Rows whose submit the server rejected, or that got no answer (they may have gone through)."""
         return self.by_status("failed")
 
     @property
@@ -231,6 +233,13 @@ def bulk(
     3. Each valid row is sent with ``submit=true``, in order. With
        ``on_error="stop"``, the first failed submit stops the rest.
 
+    If the run stops on an exception (an auth error, a network failure,
+    Ctrl-C), ``log_to`` is still written before the exception propagates.
+    The rows being sent at that moment are ``failed`` with a message saying
+    they may have gone through (or ``not_sent`` when the connection failed
+    before anything was sent, or during validation), and every later row is
+    ``not_sent``.
+
     Each row is one object. On routes whose body is a list (most Metrc
     writes), rows are wrapped in a list for you.
 
@@ -252,7 +261,8 @@ def bulk(
             submit nothing.
         confirm: Required for routes with no dry run, unless ``submit="ask"``.
         on_error: ``"stop"`` (the default) or ``"skip"``, as described above.
-        log_to: Write the results to this CSV file.
+        log_to: Write the results to this CSV file, also when the run stops
+            on an exception.
         progress: Show progress bars. Defaults to on when stderr is a terminal.
         path_params: Values for the route's path parameters.
         dynamic: Also ask T3 for the route's dynamic checks
@@ -267,7 +277,10 @@ def bulk(
             a route that takes one object; ``dynamic=True`` on a route without
             dynamic validation.
         NotInteractive: ``submit="ask"`` without a terminal.
+        UnknownLicense: a license this login doesn't have, before anything is sent.
         AuthError: the credential was rejected. It stops the run whatever
+            ``on_error`` says.
+        NetworkError: a request got no response. It stops the run whatever
             ``on_error`` says.
     """
     if on_error not in ("stop", "skip"):
@@ -313,56 +326,103 @@ def bulk(
             item.data = write.data
             item.message = write.message
 
-    if ep.kind == "immediate_write":
-        if submit == "ask":
-            if not items or not _ask_to_submit(client, ep, license, result, items):
-                return _finish(result, log_to)
-        elif not confirm:
-            raise ValueError(
-                f"{ep.label()} takes effect immediately and has no dry run, so bulk() can't "
-                'validate rows first. Pass confirm=True to send them anyway, or submit="ask" '
-                "to ask first."
-            )
-        _submit(result, items, send, None, on_error, show, batch_size)
-        return _finish(result, log_to)
+    if ep.kind == "immediate_write" and submit != "ask" and not confirm:
+        raise ValueError(
+            f"{ep.label()} takes effect immediately and has no dry run, so bulk() can't "
+            'validate rows first. Pass confirm=True to send them anyway, or submit="ask" '
+            "to ask first."
+        )
+    client._check_license(client._license_for(ep, license), ep)
 
+    try:
+        if ep.kind == "immediate_write":
+            if submit != "ask" or (items and _ask_to_submit(client, ep, license, result, items)):
+                _submit(result, items, send, None, on_error, show, batch_size)
+        else:
+            _validate(result, items, send, show, batch_size)
+            if _should_submit(client, ep, license, result, submit, on_error):
+                _submit(result, result.by_status("valid"), send, True, on_error, show, batch_size)
+    except BaseException:
+        _save_after_error(result, log_to)
+        raise
+    return _finish(result, log_to)
+
+
+def _reason(exc: BaseException) -> str:
+    """A short account of the exception that stopped a run."""
+    if isinstance(exc, APIError):
+        return exc.detail or str(exc)
+    if isinstance(exc, NetworkError):
+        return f"no response, {exc.reason}"
+    if isinstance(exc, T3Error):
+        return str(exc)
+    detail = str(exc).strip()
+    return f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
+
+
+def _halt(batch: list[RowResult], exc: BaseException, status: RowStatus, message: str) -> None:
+    """Record the exception that stopped a run on the rows being sent at the time."""
+    for item in batch:
+        item.status = status
+        item.message = message
+        item.error = exc if isinstance(exc, T3Error) else None
+
+
+def _validate(
+    result: BulkResult,
+    items: list[RowResult],
+    send: Any,
+    show: bool,
+    batch_size: int,
+) -> None:
+    """Dry-run every row. Nothing reaches Metrc, so a stopped batch stays ``not_sent``."""
     with _console.progress_bar("Validating", len(items), show and bool(items)) as advance:
         for batch in _batches(items, batch_size):
             try:
                 send(batch, None)
-            except AuthError:
-                raise
             except APIError as exc:
+                if isinstance(exc, AuthError):
+                    _halt(batch, exc, "not_sent", _validation_stopped(exc))
+                    raise
                 for item in batch:
                     item.status = "invalid"
                     item.message = exc.detail or str(exc)
                     item.error = exc
+            except BaseException as exc:
+                _halt(batch, exc, "not_sent", _validation_stopped(exc))
+                raise
             else:
                 for item in batch:
                     item.status = "valid"
             advance(len(batch))
-
-    valid = [i for i in items if i.status == "valid"]
     if result.invalid:
         logger.warning("%d of %d rows failed validation.", len(result.invalid), len(items))
+
+
+def _should_submit(
+    client: T3Client,
+    ep: Endpoint,
+    license: str | None,
+    result: BulkResult,
+    submit: bool | Literal["ask"],
+    on_error: OnError,
+) -> bool:
+    """After validation: whether to go on and submit the valid rows (asking if need be)."""
     if not submit:
-        return _finish(result, log_to)
+        return False
+    valid = result.by_status("valid")
     if submit == "ask":
         if not valid:
             if result.invalid:
                 _show_invalid(result)
-            return _finish(result, log_to)
-        if not _ask_to_submit(client, ep, license, result, valid):
-            return _finish(result, log_to)
-    elif result.invalid and on_error == "stop":
+            return False
+        return _ask_to_submit(client, ep, license, result, valid)
+    if result.invalid and on_error == "stop":
         if not valid or not _console.is_interactive():
-            return _finish(result, log_to)
+            return False
         _show_invalid(result)
-        if not _console.confirm(f"Submit only the {len(valid)} valid row(s)?", default=False):
-            return _finish(result, log_to)
-
-    _submit(result, valid, send, True, on_error, show, batch_size)
-    return _finish(result, log_to)
+        return _console.confirm(f"Submit only the {len(valid)} valid row(s)?", default=False)
+    return True
 
 
 def _submit(
@@ -376,28 +436,60 @@ def _submit(
 ) -> None:
     result.submitted = True
     stopped = False
+    batches = _batches(items, batch_size)
     with _console.progress_bar("Submitting", len(items), show and bool(items)) as advance:
-        for batch in _batches(items, batch_size):
+        for position, batch in enumerate(batches):
             if stopped:
                 for item in batch:
                     item.status = "not_sent"
                 continue
             try:
                 send(batch, submit_flag)
-            except AuthError:
-                raise
             except APIError as exc:
                 for item in batch:
                     item.status = "failed"
                     item.message = exc.detail or str(exc)
                     item.error = exc
+                if isinstance(exc, AuthError):
+                    _not_sent(batches[position + 1 :])
+                    raise
                 if on_error == "stop":
                     stopped = True
                     logger.warning("%s failed; not sending the rest.", _rows_label(batch))
+            except BaseException as exc:
+                if isinstance(exc, NetworkError):
+                    # Its message says whether the request may have gone through.
+                    _halt(batch, exc, "failed" if exc.maybe_sent else "not_sent", str(exc))
+                else:
+                    _halt(batch, exc, "failed", f"Stopped ({_reason(exc)}). {MAYBE_SENT}")
+                _not_sent(batches[position + 1 :])
+                raise
             else:
                 for item in batch:
                     item.status = "submitted"
             advance(len(batch))
+
+
+def _validation_stopped(exc: BaseException) -> str:
+    return f"Validation stopped here ({_reason(exc)}). Nothing was submitted."
+
+
+def _not_sent(batches: list[list[RowResult]]) -> None:
+    for batch in batches:
+        for item in batch:
+            item.status = "not_sent"
+
+
+def _save_after_error(result: BulkResult, log_to: str | Path | None) -> None:
+    """Write ``log_to`` while an exception is on its way out, without replacing it."""
+    if log_to is None:
+        return
+    try:
+        path = result.to_csv(log_to)
+    except Exception as exc:
+        logger.error("Couldn't write the bulk results to %s: %s", log_to, exc)
+    else:
+        logger.warning("Stopped early. The results so far are in %s.", path)
 
 
 def _finish(result: BulkResult, log_to: str | Path | None) -> BulkResult:
