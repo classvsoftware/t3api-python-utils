@@ -488,7 +488,9 @@ def test_rows_from_a_csv_know_their_lines(tmp_path: Path) -> None:
         " , \n"  # 7 (only blanks)
         "PKG-C,last\n"  # 8
     )
-    rows = read_rows(write(tmp_path / "in.csv", text))
+    path = tmp_path / "in.csv"
+    path.write_bytes(text.encode())  # bytes, so Windows doesn't turn the quoted cell's \n into \r\n
+    rows = read_rows(path)
     assert rows == [
         {"label": "PKG-A", "note": "plain"},
         {"label": "PKG-B", "note": "two\nlines"},
