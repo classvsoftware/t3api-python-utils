@@ -1014,6 +1014,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#t3api_utils.tag_lists.TagLists.resolve_entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;resolve_entries
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1157,6 +1168,17 @@
     <span class="md-ellipsis">
       
         <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;resolve
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#t3api_utils.tag_lists.TagList.resolve_entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;resolve_entries
       
     </span>
   </a>
@@ -1455,6 +1477,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#t3api_utils.tag_lists.TagLists.resolve_entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;resolve_entries
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1604,6 +1637,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#t3api_utils.tag_lists.TagList.resolve_entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;resolve_entries
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1727,7 +1771,7 @@ methods return a <code>TagList</code>. See the
 
     <div class="doc doc-contents ">
 
-        <p>Create a list, adding <code>handles</code> in chunks of 5,000.</p>
+        <p>Create a list, sending <code>handles</code> 5,000 per request.</p>
 
 
     </div>
@@ -1867,7 +1911,7 @@ methods return a <code>TagList</code>. See the
 
     <div class="doc doc-contents ">
 
-        <p>Every entry in the list.</p>
+        <p>Every entry in the list, in the order they were added.</p>
 
 
     </div>
@@ -1889,9 +1933,63 @@ methods return a <code>TagList</code>. See the
 
         <p>The objects the list's handles stand for, in the order they were added.</p>
 <p><code>endpoint</code> is a collection's endpoint ID, such as
-<code>METRC_ACTIVE_PACKAGES</code>; it defaults to the list's own. Raises
-<code>TagListResolveError</code> if any handle matches
-zero objects or several.</p>
+<code>METRC_ACTIVE_PACKAGES</code>; it defaults to the list's own. Every page is
+read before anything is returned or raised.</p>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="            TagListResolveError (t3api_utils.errors.TagListResolveError)" href="../errors/#t3api_utils.errors.TagListResolveError">TagListResolveError</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>some handles matched zero objects or several.
+Its <code>errors</code> lists each one. <code>resolve_entries</code> returns
+every entry's status instead of raising.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="t3api_utils.tag_lists.TagLists.resolve_entries" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">resolve_entries</span>
+
+
+<a href="#t3api_utils.tag_lists.TagLists.resolve_entries" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">resolve_entries</span><span class="p">(</span><span class="n">list_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">endpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">mask</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">include</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">progress</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">builtins</span><span class="o">.</span><span class="n">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Every entry and what it resolved to, in the order they were added.</p>
+<p>Unlike <code>resolve</code>, it doesn't raise for handles that matched zero
+objects or several. Each item is the entry (<code>handle</code>, <code>name</code>,
+<code>metadata</code>, <code>scannedAt</code>, ...) plus:</p>
+<ul>
+<li><code>status</code>: <code>FOUND</code>, <code>NOT_FOUND</code> or <code>AMBIGUOUS</code>;</li>
+<li><code>matchCount</code>: how many objects have the handle;</li>
+<li><code>object</code>: the object when <code>status</code> is <code>FOUND</code>, else <code>None</code>.
+  <code>mask</code> and <code>include</code> apply to it.</li>
+</ul>
+<p>The arguments are as for <code>resolve</code>.</p>
 
 
     </div>
@@ -2176,7 +2274,7 @@ zero objects or several.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Every entry in the list.</p>
+        <p>Every entry in the list, in the order they were added.</p>
 
 
     </div>
@@ -2197,6 +2295,26 @@ zero objects or several.</p>
     <div class="doc doc-contents ">
 
         <p>Resolve the list to its objects; see <code>TagLists.resolve</code>.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="t3api_utils.tag_lists.TagList.resolve_entries" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">resolve_entries</span>
+
+
+<a href="#t3api_utils.tag_lists.TagList.resolve_entries" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">resolve_entries</span><span class="p">(</span><span class="n">endpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">mask</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">include</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">progress</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Every entry with its status and object; see <code>TagLists.resolve_entries</code>.</p>
 
 
     </div>

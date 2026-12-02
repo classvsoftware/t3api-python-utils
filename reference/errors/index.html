@@ -2921,7 +2921,17 @@ effect even though no response came back.</p>
 
         <p>A tag list didn't resolve: some handles matched zero or several objects.</p>
 <p><code>errors</code> holds one dict per failing handle, with <code>handle</code>, <code>reason</code>
-(<code>NOT_FOUND</code> or <code>AMBIGUOUS</code>) and <code>matchCount</code>.</p>
+(<code>NOT_FOUND</code> or <code>AMBIGUOUS</code>) and <code>matchCount</code>. <code>code</code> is
+<code>TAG_LIST_UNRESOLVED_ENTRIES</code>.</p>
+<p>Two things raise it:</p>
+<ul>
+<li><code>client.tag_lists.resolve()</code>, once it has read every page. The
+  server answers each page with a 200 and gives each entry a status, so
+  <code>status_code</code> is 200, <code>response</code> is the last page's, and <code>errors</code>
+  lists every failing handle.</li>
+<li>A report with <code>tag_list=</code> (<code>tagListId</code>), which the server rejects
+  with a 422 listing the first 1,000 failing handles.</li>
+</ul>
 
 
 

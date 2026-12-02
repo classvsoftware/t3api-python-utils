@@ -639,6 +639,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-whole-list-as-a-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A whole list as a report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#from-the-command-line" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1242,6 +1253,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#a-whole-list-as-a-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A whole list as a report
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#from-the-command-line" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1333,6 +1355,10 @@ file first, then renamed, so a failed download never leaves half a file) and
 <tr>
 <td><code>row_limit</code></td>
 <td>Return only the first this-many rows.</td>
+</tr>
+<tr>
+<td><code>tag_list</code></td>
+<td>A tag list's ID: one row per entry, in list order. See <a href="#a-whole-list-as-a-report">A whole list as a report</a>.</td>
 </tr>
 <tr>
 <td><code>delivery</code>, <code>email</code></td>
@@ -1478,10 +1504,9 @@ defaults to the file name. A TSV file works the same way.</p>
   ignores case and surrounding whitespace, and so does the repeat check.</li>
 <li>An entry can be a dict with more than a handle, such as
   <code>{"handle": "1A4000000000000000000001", "name": "Vault shelf 3"}</code>.</li>
-<li>Each request carries at most 5,000 entries, so larger lists are sent in
-  chunks. A list can grow past 5,000, but the server only resolves lists of up
-  to 5,000 entries, so <code>create()</code> warns when a list is bigger. Split it to use
-  <code>resolve()</code>.</li>
+<li>A list can hold any number of entries. Each request carries at most 5,000,
+  so <code>create()</code>, <code>add()</code>, <code>remove()</code> and <code>scan()</code> send larger batches in
+  chunks.</li>
 </ul>
 <p>Each of these returns a <code>TagList</code>.</p>
 <h3 id="working-with-a-list">Working with a list<a class="headerlink" href="#working-with-a-list" title="Permanent link">&para;</a></h3>
@@ -1493,7 +1518,7 @@ its ID:</p>
 <a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">tl</span><span class="o">.</span><span class="n">add</span><span class="p">([</span><span class="s2">"1A4000000000000000000004"</span><span class="p">])</span>         <span class="c1"># {"created": 1, "updated": 0}</span>
 <a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">tl</span><span class="o">.</span><span class="n">remove</span><span class="p">([</span><span class="s2">"1A4000000000000000000001"</span><span class="p">])</span>      <span class="c1"># counts, plus handlesNotFound</span>
 <a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">tl</span><span class="o">.</span><span class="n">scan</span><span class="p">([</span><span class="s2">"1A4000000000000000000002"</span><span class="p">])</span>        <span class="c1"># mark as scanned</span>
-<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">tl</span><span class="o">.</span><span class="n">entries</span><span class="p">()</span>                                 <span class="c1"># every entry</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">tl</span><span class="o">.</span><span class="n">entries</span><span class="p">()</span>                                 <span class="c1"># every entry, in the order added</span>
 <a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="n">tl</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"Room A (done)"</span><span class="p">)</span>              <span class="c1"># change fields, e.g. archived=True</span>
 <a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="n">tl</span><span class="o">.</span><span class="n">refresh</span><span class="p">()</span>                                 <span class="c1"># reload from the server</span>
 </code></pre></div>
@@ -1502,9 +1527,12 @@ its ID:</p>
 <a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">tl</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">tag_lists</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">lists</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"id"</span><span class="p">])</span>
 </code></pre></div>
 <p><code>list()</code> also takes <code>visibility=</code>, <code>endpoint=</code> and <code>archived=</code>.</p>
+<p><code>list()</code>, <code>entries()</code> and the resolve methods below read every page before
+they return. The server pages these by cursor, so pages come one after another
+rather than in parallel as collections do.</p>
 <h3 id="resolving">Resolving<a class="headerlink" href="#resolving" title="Permanent link">&para;</a></h3>
 <p><code>resolve()</code> returns the objects the list's handles stand for, in the order the
-entries were added, paged like a collection:</p>
+entries were added:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">packages</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">superpackages</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="s2">"METRC_ACTIVE_SUPERPACKAGES"</span><span class="p">)</span>
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">slim</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">mask</span><span class="o">=</span><span class="p">[</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"item.name"</span><span class="p">,</span> <span class="s2">"quantity"</span><span class="p">])</span>
@@ -1515,10 +1543,10 @@ packages, plants and tags; <code>packageLabel</code> for transferred packages;
 strains. A list can be resolved against any of the collections T3 supports for
 tag lists, not just its default. <code>include=</code> attaches related data, and is only
 accepted with a <code>/super</code> collection.</p>
-<p><strong>All or nothing.</strong> If any handle matches no object, or more than one, the
-server rejects the whole resolve with a 422, and <code>resolve()</code> raises
-<code>TagListResolveError</code>. Its <code>errors</code> holds one dict per problem handle, with
-<code>handle</code>, <code>reason</code> (<code>NOT_FOUND</code> or <code>AMBIGUOUS</code>) and <code>matchCount</code>:</p>
+<p><strong>All or nothing.</strong> If any handle matches no object, or more than one,
+<code>resolve()</code> raises <code>TagListResolveError</code> once it has read the whole list. Its
+<code>errors</code> holds one dict per problem handle, with <code>handle</code>, <code>reason</code>
+(<code>NOT_FOUND</code> or <code>AMBIGUOUS</code>) and <code>matchCount</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">try</span><span class="p">:</span>
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">packages</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
 <a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">TagListResolveError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
@@ -1527,6 +1555,37 @@ server rejects the whole resolve with a 422, and <code>resolve()</code> raises
 </code></pre></div>
 <p>Fix the CSV, <code>tl.remove()</code> the bad handles, or resolve against a different
 collection (for example inactive packages) and try again.</p>
+<p><strong>Every entry's status.</strong> <code>resolve_entries()</code> takes the same arguments and
+never raises for a bad handle. It returns every entry, in the order added,
+with three fields added: <code>status</code> (<code>FOUND</code>, <code>NOT_FOUND</code> or <code>AMBIGUOUS</code>),
+<code>matchCount</code>, and <code>object</code>, the object when <code>status</code> is <code>FOUND</code> and <code>None</code>
+otherwise. <code>mask=</code> and <code>include=</code> apply to <code>object</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">entries</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">resolve_entries</span><span class="p">()</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span><span class="p">[</span><span class="s2">"object"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"FOUND"</span><span class="p">]</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span><span class="p">[</span><span class="s2">"handle"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"NOT_FOUND"</span><span class="p">]</span>
+</code></pre></div>
+<h3 id="a-whole-list-as-a-report">A whole list as a report<a class="headerlink" href="#a-whole-list-as-a-report" title="Permanent link">&para;</a></h3>
+<p><code>tag_list=</code> on <a href="#downloading"><code>report()</code></a> and <a href="#report-urls-for-spreadsheets"><code>report_url()</code></a>
+scopes a report to a list. The file has one row per entry, in the order the
+entries were added, formatted as the report formats any row, and comes in one
+request:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">client</span><span class="o">.</span><span class="n">report</span><span class="p">(</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="s2">"ACTIVE_PACKAGES_REPORT"</span><span class="p">,</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>    <span class="n">licenses</span><span class="o">=</span><span class="n">tl</span><span class="o">.</span><span class="n">license</span><span class="p">,</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    <span class="n">tag_list</span><span class="o">=</span><span class="n">tl</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    <span class="n">to</span><span class="o">=</span><span class="s2">"room-a.xlsx"</span><span class="p">,</span>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li>Pass the list's license, and only that one.</li>
+<li><code>filter</code>, <code>filter_logic</code>, <code>sort</code> and <code>row_limit</code> can't be used with it: the
+  list picks the rows.</li>
+<li>The report's row cap applies (50,000, or 5,000 for a super report).</li>
+<li>It's all or nothing too: if any entry matches no row, or more than one, it
+  raises <code>TagListResolveError</code> listing the first 1,000 problem handles.</li>
+<li>A <code>report_url()</code> with <code>tag_list=</code> reads the list each time the spreadsheet
+  refreshes, so it follows the list as entries are added and removed.</li>
+</ul>
 <p><strong>When tag lists don't fit</strong>, for example matching on a field the server
 doesn't match on, or on several columns at once, load the collection and use
 <a href="../local-data/#filtering-against-a-csv"><code>t3.filter_rows()</code></a> instead.</p>
@@ -1534,12 +1593,14 @@ doesn't match on, or on several columns at once, load the collection and use
 <code>client.post("/v2/tag-lists/{tag_list_id}/coa-extraction", tag_list_id=tl.id, json={...})</code>,
 with the body the <a href="https://api.trackandtrace.tools/v2/docs">T3 API docs</a> describe.</p>
 <h3 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>create<span class="w"> </span>labels.csv<span class="w"> </span>--column<span class="w"> </span>label<span class="w"> </span>--endpoint<span class="w"> </span>METRC_ACTIVE_PACKAGES<span class="w"> </span>--name<span class="w"> </span><span class="s2">"Room A"</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>list<span class="w"> </span>-l<span class="w"> </span>LIC-00001
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>resolve<span class="w"> </span>&lt;list-id&gt;<span class="w"> </span>-o<span class="w"> </span>room-a.csv
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>create<span class="w"> </span>labels.csv<span class="w"> </span>--column<span class="w"> </span>label<span class="w"> </span>--endpoint<span class="w"> </span>METRC_ACTIVE_PACKAGES<span class="w"> </span>--name<span class="w"> </span><span class="s2">"Room A"</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>list<span class="w"> </span>-l<span class="w"> </span>LIC-00001
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>resolve<span class="w"> </span>&lt;list-id&gt;<span class="w"> </span>-o<span class="w"> </span>room-a.csv
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>--tag-list<span class="w"> </span>&lt;list-id&gt;<span class="w"> </span>-o<span class="w"> </span>room-a.xlsx
 </code></pre></div>
 <p><code>create</code> prints the new list's ID on stdout, so a shell script can capture it.
-If <code>resolve</code> fails, it prints a table of the handles that didn't resolve.</p>
+If <code>resolve</code> or <code>report --tag-list</code> fails, it prints a table of the handles
+that didn't resolve.</p>
 
 
 

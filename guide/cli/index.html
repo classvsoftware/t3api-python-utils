@@ -1600,7 +1600,7 @@ or opens it in the inspector.</p>
 <a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>t3api<span class="w"> </span>pull<span class="w"> </span>--inspect
 </code></pre></div>
 <h3 id="report">report<a class="headerlink" href="#report" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>t3api<span class="w"> </span>report<span class="w"> </span>ENDPOINT<span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>F<span class="o">]</span><span class="w"> </span><span class="o">[</span>-o<span class="w"> </span>FILE<span class="o">]</span><span class="w"> </span><span class="o">[</span>--columns<span class="w"> </span>C<span class="o">]</span><span class="w"> </span><span class="o">[</span>-f<span class="w"> </span>FILTER<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--sort<span class="w"> </span>S<span class="o">]</span><span class="w"> </span><span class="o">[</span>--url<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>t3api<span class="w"> </span>report<span class="w"> </span>ENDPOINT<span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>F<span class="o">]</span><span class="w"> </span><span class="o">[</span>-o<span class="w"> </span>FILE<span class="o">]</span><span class="w"> </span><span class="o">[</span>--columns<span class="w"> </span>C<span class="o">]</span><span class="w"> </span><span class="o">[</span>-f<span class="w"> </span>FILTER<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--sort<span class="w"> </span>S<span class="o">]</span><span class="w"> </span><span class="o">[</span>--tag-list<span class="w"> </span>ID<span class="o">]</span><span class="w"> </span><span class="o">[</span>--url<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
 </code></pre></div>
 <p>Downloads a <a href="../reports-and-tag-lists/#reports">server-side report</a>.</p>
 <table>
@@ -1636,6 +1636,10 @@ or opens it in the inspector.</p>
 <td>As for <code>pull</code>.</td>
 </tr>
 <tr>
+<td><code>--tag-list</code></td>
+<td>A <a href="../reports-and-tag-lists/#a-whole-list-as-a-report">tag list</a>'s ID: one row per entry, in list order. Use the list's license, and no <code>--filter</code> or <code>--sort</code>. If any entry doesn't match exactly one row, prints a table of them and exits 1.</td>
+</tr>
+<tr>
 <td><code>--url</code></td>
 <td>Print a report URL containing the secret key instead of downloading. See <a href="../reports-and-tag-lists/#report-urls-for-spreadsheets">the warning</a>.</td>
 </tr>
@@ -1645,6 +1649,7 @@ or opens it in the inspector.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>t3api<span class="w"> </span>report<span class="w"> </span>ITEMS_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>-o<span class="w"> </span>items.xlsx
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>-l<span class="w"> </span>LIC-00002<span class="w"> </span>--columns<span class="w"> </span>label,quantity,locationName<span class="w"> </span>-o<span class="w"> </span>packages.csv
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>--url
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>--tag-list<span class="w"> </span><span class="s2">"</span><span class="nv">$LIST_ID</span><span class="s2">"</span><span class="w"> </span>-o<span class="w"> </span>room-a.xlsx
 </code></pre></div>
 <h3 id="inspect">inspect<a class="headerlink" href="#inspect" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>t3api<span class="w"> </span>inspect<span class="w"> </span>FILE
@@ -1674,7 +1679,7 @@ Needs the <code>[tui]</code> extra.</p>
 </tr>
 <tr>
 <td><code>tag-lists resolve</code></td>
-<td>Resolves a list to its objects and writes them like <code>pull</code> does (<code>-o</code> picks CSV, JSON or JSON Lines). <code>--endpoint</code> / <code>-e</code> resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1.</td>
+<td>Resolves a list to its objects and writes them like <code>pull</code> does (<code>-o</code> picks CSV, JSON or JSON Lines). <code>--endpoint</code> / <code>-e</code> resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1. <code>report --tag-list</code> gets a whole list as a spreadsheet in one request instead.</td>
 </tr>
 </tbody>
 </table>

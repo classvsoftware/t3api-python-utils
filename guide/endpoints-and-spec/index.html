@@ -1232,8 +1232,10 @@ Query parameters the library doesn't name itself go in <code>params=</code>.</p>
 The method you call picks between them: <code>collect()</code> takes the collection,
 <code>get(..., object_id=...)</code> takes the single-object route, and <code>report()</code> takes a
 report.</p>
-<p><strong>Writes use paths.</strong> In today's spec, routes that write to Metrc don't have
-endpoint IDs, so name them by path: <code>client.post("/v2/items/discontinue", ...)</code>.</p>
+<p><strong>Writes take an ID or a path.</strong> Most routes that write to Metrc have endpoint
+IDs, so <code>client.post("METRC_DISCONTINUE_ITEM", ...)</code> and
+<code>client.post("/v2/items/discontinue", ...)</code> are the same call. Writes that
+don't go to Metrc, such as <code>/v2/tag-lists</code>, have no ID, so name them by path.</p>
 <h2 id="finding-endpoints">Finding endpoints<a class="headerlink" href="#finding-endpoints" title="Permanent link">&para;</a></h2>
 <p>From the command line:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>t3api<span class="w"> </span>endpoints<span class="w">                          </span><span class="c1"># everything</span>
