@@ -525,6 +525,9 @@ def report(
     columns: Annotated[str | None, typer.Option("--columns", help="Comma-separated columns.")] = None,
     filter: Annotated[list[str] | None, typer.Option("--filter", "-f", help="field__op:value. Repeatable.")] = None,
     sort: Annotated[str | None, typer.Option("--sort")] = None,
+    tag_list: Annotated[
+        str | None, typer.Option("--tag-list", help="Tag list ID: one row per entry, in list order.")
+    ] = None,
     url: Annotated[bool, typer.Option("--url", help="Print a URL with the secret key instead.")] = False,
     profile: ProfileOpt = None,
 ) -> None:
@@ -534,22 +537,27 @@ def report(
         if url:
             out.print(
                 client.report_url(
-                    endpoint, licenses=licenses, format=format or "csv", columns=columns, filter=filter, sort=sort
+                    endpoint, licenses=licenses, format=format or "csv", columns=columns, filter=filter, sort=sort,
+                    tag_list=tag_list,
                 ),
                 soft_wrap=True,
                 markup=False,
-            )
+            )  # fmt: skip
             _console.warning("Anyone with this URL can use your secret key. Delete the key to cut it off.")
             return
         if format == "googleSheets":
-            sheet = client.report(endpoint, licenses=licenses, format=format, columns=columns, filter=filter, sort=sort)
+            sheet = client.report(
+                endpoint, licenses=licenses, format=format, columns=columns, filter=filter, sort=sort,
+                tag_list=tag_list,
+            )  # fmt: skip
             out.print(str(sheet), soft_wrap=True, markup=False)
             return
         fmt = format or (output.suffix.lstrip(".").lower() if output else "csv") or "csv"
         target = output or Path(f"{endpoint.strip('/').replace('/', '_')}__{datetime.now():%Y-%m-%dT%H-%M-%S}.{fmt}")
         path = client.report(
-            endpoint, licenses=licenses, format=fmt, to=target, columns=columns, filter=filter, sort=sort
-        )
+            endpoint, licenses=licenses, format=fmt, to=target, columns=columns, filter=filter, sort=sort,
+            tag_list=tag_list,
+        )  # fmt: skip
     _console.success(f"Saved the report to {path}")
 
 

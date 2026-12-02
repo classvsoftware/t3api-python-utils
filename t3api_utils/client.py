@@ -817,6 +817,69 @@ class T3Client:
         finally:
             pool.shutdown(wait=True, cancel_futures=True)
 
+    # ------------------------------------------------------------------ cursor paging
+
+    def _get_cursor_page(
+        self, url: str, query: Mapping[str, Any], cursor: str | None
+    ) -> tuple[dict[str, Any], httpx2.Response]:
+        params = dict(query)
+        if cursor is not None:
+            params["cursor"] = cursor
+        response = self._send("GET", url, params=params)
+        body = _api.parse(response)
+        if (
+            not isinstance(body, dict)
+            or not isinstance(body.get("data"), list)
+            or not isinstance(body.get("hasMore"), bool)
+        ):
+            raise SpecError(f"GET {url} didn't return a cursor-paginated list.")
+        return body, response
+
+    def _iter_cursor_pages(
+        self, url: str, query: Mapping[str, Any]
+    ) -> Iterator[tuple[dict[str, Any], httpx2.Response]]:
+        """Each page of a cursor-paginated list, with its response.
+
+        Sends each page's ``nextCursor`` back as ``cursor`` while ``hasMore``
+        is true. Pages come one after another, since each needs the cursor
+        from the one before.
+        """
+        cursor: str | None = None
+        while True:
+            body, response = self._get_cursor_page(url, query, cursor)
+            yield body, response
+            if not body["hasMore"]:
+                return
+            following = body.get("nextCursor")
+            if not isinstance(following, str) or not following or following == cursor:
+                raise SpecError(f"GET {url} said hasMore but gave no new nextCursor.")
+            cursor = following
+
+    def _load_cursor_pages(
+        self,
+        url: str,
+        query: Mapping[str, Any],
+        *,
+        label: str,
+        progress: bool | None = None,
+    ) -> tuple[list[dict[str, Any]], httpx2.Response]:
+        """Every row of a cursor-paginated list, in order, and the last page's response.
+
+        These lists give no total, so the progress bar counts pages. As with
+        :meth:`collect`, it appears only when there is more than one page.
+        """
+        show = _console.stderr_is_terminal() if progress is None else progress
+        pages = self._iter_cursor_pages(url, query)
+        first, response = next(pages)
+        rows: list[dict[str, Any]] = list(first["data"])
+        if first["hasMore"]:
+            with _console.progress_bar(label, None, show) as advance:
+                advance(1)
+                for body, response in pages:
+                    rows.extend(body["data"])
+                    advance(1)
+        return rows, response
+
     # ------------------------------------------------------------------ writes, reports
 
     def bulk(
@@ -856,6 +919,7 @@ class T3Client:
         filter_logic: Literal["and", "or"] | None = None,
         sort: str | None = None,
         row_limit: int | None = None,
+        tag_list: str | None = None,
         delivery: Literal["inline", "email"] | None = None,
         email: str | None = None,
         params: Mapping[str, Any] | None = None,
@@ -866,7 +930,7 @@ class T3Client:
         return report(
             self, endpoint, licenses=licenses, format=format, to=to, columns=columns,
             filter=filter, filter_logic=filter_logic, sort=sort, row_limit=row_limit,
-            delivery=delivery, email=email, params=params,
+            tag_list=tag_list, delivery=delivery, email=email, params=params,
         )  # fmt: skip
 
     def report_url(
@@ -880,6 +944,7 @@ class T3Client:
         filter_logic: Literal["and", "or"] | None = None,
         sort: str | None = None,
         row_limit: int | None = None,
+        tag_list: str | None = None,
         params: Mapping[str, Any] | None = None,
     ) -> str:
         """A report URL with the secret key in it, for spreadsheets (see :func:`t3api_utils.reports.report_url`)."""
@@ -887,7 +952,8 @@ class T3Client:
 
         return report_url(
             self, endpoint, licenses=licenses, format=format, columns=columns, filter=filter,
-            filter_logic=filter_logic, sort=sort, row_limit=row_limit, params=params,
+            filter_logic=filter_logic, sort=sort, row_limit=row_limit, tag_list=tag_list,
+            params=params,
         )  # fmt: skip
 
     # ------------------------------------------------------------------ helpers

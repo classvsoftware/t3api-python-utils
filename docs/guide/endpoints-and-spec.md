@@ -33,8 +33,10 @@ The method you call picks between them: `collect()` takes the collection,
 `get(..., object_id=...)` takes the single-object route, and `report()` takes a
 report.
 
-**Writes use paths.** In today's spec, routes that write to Metrc don't have
-endpoint IDs, so name them by path: `client.post("/v2/items/discontinue", ...)`.
+**Writes take an ID or a path.** Most routes that write to Metrc have endpoint
+IDs, so `client.post("METRC_DISCONTINUE_ITEM", ...)` and
+`client.post("/v2/items/discontinue", ...)` are the same call. Writes that
+don't go to Metrc, such as `/v2/tag-lists`, have no ID, so name them by path.
 
 ## Finding endpoints
 

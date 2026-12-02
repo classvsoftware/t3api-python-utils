@@ -80,7 +80,7 @@ with t3.connect() as client:
 
 | Argument | What it does |
 |---|---|
-| `endpoint` | A path (write routes don't have endpoint IDs in today's spec). |
+| `endpoint` | An endpoint ID such as `METRC_DISCONTINUE_ITEM`, or a path. Writes that don't go to Metrc have no ID, so use their path. |
 | `license` | Fills `licenseNumber`. Defaults to the client's default license when the route requires one. |
 | `json` | The request body. A list for [array routes](#array-bodies). |
 | `params` | Other query parameters, by their spec names. |

@@ -227,10 +227,14 @@ def spec_with_page_size_maximum(maximum: Any) -> Registry:
     """The bundled spec, with ``maximum`` declared on the super packages route's pageSize."""
     raw = copy.deepcopy(bundled_spec())
     op = raw["paths"][SUPER]["get"]
+    shared = raw["components"]["parameters"]
+
+    def is_page_size(p: dict[str, Any]) -> bool:
+        ref = p.get("$ref", "")
+        return (shared[ref.rsplit("/", 1)[-1]] if ref else p).get("name") == "pageSize"
+
     page_size = {"name": "pageSize", "in": "query", "schema": {"type": "integer", "default": 100, "maximum": maximum}}
-    op["parameters"] = [
-        page_size if p.get("$ref", "").endswith("/CollectionPageSize") else p for p in op["parameters"]
-    ]
+    op["parameters"] = [page_size if is_page_size(p) else p for p in op["parameters"]]
     return Registry(raw)
 
 
@@ -269,19 +273,19 @@ def test_a_maximum_that_is_not_a_number_is_ignored(client: T3Client, router: Rou
 
 
 def test_page_size_skipped_when_endpoint_has_none(client: T3Client, router: Router) -> None:
-    # /v2/tag-lists/{tag_list_id}/resolve has no pageSize parameter (and no license).
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/resolve", handler=paginated(ROWS))
-    rows = client.collect("/v2/tag-lists/{tag_list_id}/resolve", tag_list_id="tl-1", progress=False)
+    lab_batches = "/v2/packages/create/testing/lab-batches"  # no pageSize parameter
+    router.add("GET", lab_batches, handler=paginated(ROWS))
+    rows = client.collect(lab_batches, license="LIC-1", params={"productCategoryId": 7}, progress=False)
     assert rows == ROWS
-    assert router.calls[0].url.path == "/v2/tag-lists/tl-1/resolve"
+    assert router.calls[0].url.path == lab_batches
     assert "pageSize" not in router.calls[0].url.params
-    assert "licenseNumber" not in router.calls[0].url.params
 
 
 def test_collect_concrete_path_with_path_parameter(client: T3Client, router: Router) -> None:
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", handler=paginated(ROWS))
-    assert client.collect("/v2/tag-lists/tl-9/entries", progress=False) == ROWS
-    assert {r.url.path for r in router.calls} == {"/v2/tag-lists/tl-9/entries"}
+    router.add("GET", "/v2/saved-reports/{public_id}/schedule/runs", handler=paginated(ROWS))
+    assert client.collect("/v2/saved-reports/sr-9/schedule/runs", progress=False) == ROWS
+    assert {r.url.path for r in router.calls} == {"/v2/saved-reports/sr-9/schedule/runs"}
+    assert "licenseNumber" not in router.calls[0].url.params
 
 
 def test_params_passthrough(client: T3Client, router: Router) -> None:
@@ -444,9 +448,9 @@ def test_progress_label_without_license(
         yield lambda n: None
 
     monkeypatch.setattr(_console, "progress_bar", fake_bar)
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", handler=paginated(ROWS))
-    client.collect("/v2/tag-lists/{tag_list_id}/entries", tag_list_id="x", progress=True)
-    assert labels == ["/v2/tag-lists/{tag_list_id}/entries"]
+    router.add("GET", "/v2/saved-reports/{public_id}/schedule/runs", handler=paginated(ROWS))
+    client.collect("/v2/saved-reports/{public_id}/schedule/runs", public_id="x", progress=True)
+    assert labels == ["/v2/saved-reports/{public_id}/schedule/runs"]
 
 
 # --------------------------------------------------------------------------- iter_rows

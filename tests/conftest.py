@@ -178,6 +178,30 @@ def paginated(rows: list[dict[str, Any]], page_size: int = 2) -> Handler:
     return handler
 
 
+def cursor_paginated(rows: list[dict[str, Any]], page_size: int = 2) -> Handler:
+    """A handler that serves ``rows`` as a T3 cursor-paginated list.
+
+    The cursor is the offset of the next row. Like the server, it answers a
+    ``page`` parameter or a cursor it didn't hand out with a 400.
+    """
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        params = request.url.params
+        if "page" in params:
+            return httpx2.Response(400, json={"detail": "This list pages by cursor, not page."})
+        cursor = params.get("cursor", "0")
+        if not cursor.isdigit():
+            return httpx2.Response(400, json={"detail": f"Unknown cursor {cursor!r}."})
+        start = int(cursor)
+        size = min(int(params.get("pageSize", str(page_size))), page_size)
+        end = min(start + size, len(rows))
+        return httpx2.Response(
+            200, json={"data": rows[start:end], "nextCursor": str(end), "hasMore": end < len(rows)}
+        )
+
+    return handler
+
+
 @pytest.fixture
 def router() -> Router:
     return Router()

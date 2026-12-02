@@ -40,6 +40,7 @@ file first, then renamed, so a failed download never leaves half a file) and
 | `columns` | Columns to include, in order, as a list or comma-separated string. Each report has its own default set. An unknown name fails with a 400 that lists the valid ones. |
 | `filter`, `filter_logic`, `sort` | As in [`collect()`](collections.md#arguments). |
 | `row_limit` | Return only the first this-many rows. |
+| `tag_list` | A tag list's ID: one row per entry, in list order. See [A whole list as a report](#a-whole-list-as-a-report). |
 | `delivery`, `email` | `delivery="email"` with `email=` asks the server to email the report instead. |
 | `params` | Any other query parameters, by their spec names. |
 
@@ -163,10 +164,9 @@ defaults to the file name. A TSV file works the same way.
   ignores case and surrounding whitespace, and so does the repeat check.
 - An entry can be a dict with more than a handle, such as
   `{"handle": "1A4000000000000000000001", "name": "Vault shelf 3"}`.
-- Each request carries at most 5,000 entries, so larger lists are sent in
-  chunks. A list can grow past 5,000, but the server only resolves lists of up
-  to 5,000 entries, so `create()` warns when a list is bigger. Split it to use
-  `resolve()`.
+- A list can hold any number of entries. Each request carries at most 5,000,
+  so `create()`, `add()`, `remove()` and `scan()` send larger batches in
+  chunks.
 
 Each of these returns a `TagList`.
 
@@ -182,7 +182,7 @@ tl["entryCount"]                             # any field, from tl.data
 tl.add(["1A4000000000000000000004"])         # {"created": 1, "updated": 0}
 tl.remove(["1A4000000000000000000001"])      # counts, plus handlesNotFound
 tl.scan(["1A4000000000000000000002"])        # mark as scanned
-tl.entries()                                 # every entry
+tl.entries()                                 # every entry, in the order added
 tl.update(name="Room A (done)")              # change fields, e.g. archived=True
 tl.refresh()                                 # reload from the server
 ```
@@ -196,10 +196,14 @@ tl = client.tag_lists.get(lists[0]["id"])
 
 `list()` also takes `visibility=`, `endpoint=` and `archived=`.
 
+`list()`, `entries()` and the resolve methods below read every page before
+they return. The server pages these by cursor, so pages come one after another
+rather than in parallel as collections do.
+
 ### Resolving
 
 `resolve()` returns the objects the list's handles stand for, in the order the
-entries were added, paged like a collection:
+entries were added:
 
 ```python
 packages = tl.resolve()
@@ -214,10 +218,10 @@ strains. A list can be resolved against any of the collections T3 supports for
 tag lists, not just its default. `include=` attaches related data, and is only
 accepted with a `/super` collection.
 
-**All or nothing.** If any handle matches no object, or more than one, the
-server rejects the whole resolve with a 422, and `resolve()` raises
-`TagListResolveError`. Its `errors` holds one dict per problem handle, with
-`handle`, `reason` (`NOT_FOUND` or `AMBIGUOUS`) and `matchCount`:
+**All or nothing.** If any handle matches no object, or more than one,
+`resolve()` raises `TagListResolveError` once it has read the whole list. Its
+`errors` holds one dict per problem handle, with `handle`, `reason`
+(`NOT_FOUND` or `AMBIGUOUS`) and `matchCount`:
 
 ```python
 try:
@@ -229,6 +233,43 @@ except t3.TagListResolveError as exc:
 
 Fix the CSV, `tl.remove()` the bad handles, or resolve against a different
 collection (for example inactive packages) and try again.
+
+**Every entry's status.** `resolve_entries()` takes the same arguments and
+never raises for a bad handle. It returns every entry, in the order added,
+with three fields added: `status` (`FOUND`, `NOT_FOUND` or `AMBIGUOUS`),
+`matchCount`, and `object`, the object when `status` is `FOUND` and `None`
+otherwise. `mask=` and `include=` apply to `object`.
+
+```python
+entries = tl.resolve_entries()
+found = [e["object"] for e in entries if e["status"] == "FOUND"]
+missing = [e["handle"] for e in entries if e["status"] == "NOT_FOUND"]
+```
+
+### A whole list as a report
+
+`tag_list=` on [`report()`](#downloading) and [`report_url()`](#report-urls-for-spreadsheets)
+scopes a report to a list. The file has one row per entry, in the order the
+entries were added, formatted as the report formats any row, and comes in one
+request:
+
+```python
+client.report(
+    "ACTIVE_PACKAGES_REPORT",
+    licenses=tl.license,
+    tag_list=tl.id,
+    to="room-a.xlsx",
+)
+```
+
+- Pass the list's license, and only that one.
+- `filter`, `filter_logic`, `sort` and `row_limit` can't be used with it: the
+  list picks the rows.
+- The report's row cap applies (50,000, or 5,000 for a super report).
+- It's all or nothing too: if any entry matches no row, or more than one, it
+  raises `TagListResolveError` listing the first 1,000 problem handles.
+- A `report_url()` with `tag_list=` reads the list each time the spreadsheet
+  refreshes, so it follows the list as entries are added and removed.
 
 **When tag lists don't fit**, for example matching on a field the server
 doesn't match on, or on several columns at once, load the collection and use
@@ -244,7 +285,9 @@ with the body the [T3 API docs](https://api.trackandtrace.tools/v2/docs) describ
 t3api tag-lists create labels.csv --column label --endpoint METRC_ACTIVE_PACKAGES --name "Room A"
 t3api tag-lists list -l LIC-00001
 t3api tag-lists resolve <list-id> -o room-a.csv
+t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --tag-list <list-id> -o room-a.xlsx
 ```
 
 `create` prints the new list's ID on stdout, so a shell script can capture it.
-If `resolve` fails, it prints a table of the handles that didn't resolve.
+If `resolve` or `report --tag-list` fails, it prints a table of the handles
+that didn't resolve.

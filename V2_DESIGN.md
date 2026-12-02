@@ -448,15 +448,19 @@ client.report("ITEMS_REPORT", licenses=["LIC-1", "LIC-2"], format="xlsx",
 | `add(id, handles_or_entries)`, `remove(id, handles)` | `POST` / `DELETE /v2/tag-lists/{id}/entries`, split into chunks of 5,000 |
 | `entries(id)` | `GET /v2/tag-lists/{id}/entries` |
 | `scan(id, handles)` | `POST /v2/tag-lists/{id}/scan` |
-| `resolve(id, endpoint=None)` | `GET /v2/tag-lists/{id}/resolve`, paged like a collection |
+| `resolve(id, endpoint=None)`, `resolve_entries(id, endpoint=None)` | `GET /v2/tag-lists/{id}/resolve` |
 
 `create`, `get` and `from_*` return a `TagList` with the same methods bound to its ID, so `tl.resolve()` works.
 
+`list()`, `entries()` and resolve page by cursor (`pageSize`, `cursor`; each response has `data`, `nextCursor` and `hasMore`), so their pages are read one after another, not on the thread pool.
+
 How resolve behaves:
 
-- **All or nothing:** if any handle matches zero objects or several, the server returns 422. The helper raises `TagListResolveError`, carrying the server's per-handle `errors`, so a script can fix its CSV.
+- **Per-entry status:** every page answers 200, and each entry comes back with `status` (`FOUND`, `NOT_FOUND` or `AMBIGUOUS`), `matchCount` and `object` (null unless `FOUND`). `resolve_entries()` returns those items as they are.
+- **All or nothing:** `resolve()` reads every page, then raises `TagListResolveError` if any entry isn't `FOUND`, with `errors` of `handle`, `reason` and `matchCount` (the shape of the report's 422), so a script can fix its CSV. Otherwise it returns the objects.
 - **Matching:** the server matches on one field per collection: `label` for packages, plants and tags; `packageLabel` for transferred packages; `name` for items, harvests, plant batches and strains; `manifestNumber` for transfers. The client doesn't hardcode any of this.
-- **Size:** each request carries at most 5,000 entries, so the helpers send larger lists in chunks. A list can grow past 5,000, but resolve answers 400 for lists over 5,000 entries, so `create()` warns when it builds one.
+- **Size:** a list has no entry limit. Each write request carries at most 5,000 entries, so the helpers send larger batches in chunks.
+- **Reports:** `report(..., tag_list=id)` sends `tagListId`, for one report row per entry in list order. Unresolved entries are a 422 `TAG_LIST_UNRESOLVED_ENTRIES`, raised as `TagListResolveError`.
 - **COA extraction** (`.../coa-extraction`) is reachable through `client.request`. A dedicated helper can come later.
 
 ### Local filter

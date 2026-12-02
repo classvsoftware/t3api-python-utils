@@ -17,7 +17,7 @@ from t3api_utils.spec.registry import KINDS, Registry
 from t3api_utils.tui import inspector
 from tests._cli_helpers import TINY_SPEC, Prompts, invoke, save_profile
 from tests._cli_helpers import api, cli_env, prompts  # noqa: F401  (fixtures)
-from tests.conftest import Router, paginated
+from tests.conftest import Router, cursor_paginated, paginated
 
 ITEMS = [
     {"id": 1, "name": "Flower", "licenseNumber": "LIC-1", "dataModel": "METRC_ITEM"},
@@ -380,6 +380,45 @@ def test_report_without_a_license(api: Router) -> None:
     assert "Pass licenses=[...]" in result.stderr
 
 
+@pytest.mark.parametrize("extra", [["-o", "room-a.csv"], ["--url"], ["--format", "googleSheets"]])
+def test_report_with_a_tag_list(api: Router, extra: list[str]) -> None:
+    api.add("GET", "/v2/items/report", content=b"a,b\n", headers={"content-type": "text/csv"})
+    save_profile("default")
+    result = invoke("report", "ITEMS_REPORT", "-l", "LIC-1", "--tag-list", "tl9", *extra)
+    assert result.exit_code == 0, result.output
+    if "--url" in extra:
+        assert "tagListId=tl9" in result.stdout
+    else:
+        assert api.requests("GET", "/v2/items/report")[0].url.params["tagListId"] == "tl9"
+
+
+def test_report_with_unresolved_tag_list_entries_shows_the_handles(api: Router) -> None:
+    errors: list[Any] = [
+        {"handle": "TAG-A", "reason": "NOT_FOUND", "matchCount": 0},
+        {"handle": "TAG-B", "reason": "AMBIGUOUS", "matchCount": 2},
+        "not-a-dict",
+    ]
+    errors += [{"handle": f"handle-{i:03d}", "reason": "NOT_FOUND", "matchCount": 0} for i in range(3, 60)]
+    api.add(
+        "GET",
+        "/v2/items/report",
+        status=422,
+        json={"detail": "59 of 60 entries did not resolve", "code": "TAG_LIST_UNRESOLVED_ENTRIES", "errors": errors},
+    )
+    save_profile("default")
+    result = invoke("report", "ITEMS_REPORT", "-l", "LIC-1", "--tag-list", "tl9", "-o", "room-a.csv")
+    assert result.exit_code == 1
+    err = result.stderr
+    assert "✗ 59 of 60 entries did not resolve" in err
+    assert "Handles that didn't resolve" in err
+    assert "TAG-A" in err and "NOT_FOUND" in err
+    assert "TAG-B" in err and "AMBIGUOUS" in err
+    assert "not-a-dict" not in err
+    assert "handle-049" in err
+    assert "handle-050" not in err  # only the first 50 errors are listed
+    assert list(Path.cwd().iterdir()) == []
+
+
 # --------------------------------------------------------------------------- inspect
 
 
@@ -436,7 +475,7 @@ def test_tag_lists_list(api: Router) -> None:
         {"id": "tl1", "name": "Room [A]", "licenseNumber": "LIC-1", "t3EndpointId": None, "entryCount": 3, "scannedCount": 1},
         {"id": "tl2", "name": "Vault", "licenseNumber": "LIC-1", "t3EndpointId": "METRC_ACTIVE_PACKAGES"},
     ]
-    api.add("GET", "/v2/tag-lists", handler=paginated(lists, page_size=100))
+    api.add("GET", "/v2/tag-lists", handler=cursor_paginated(lists, page_size=100))
     save_profile("default")
     result = invoke("tag-lists", "list", "-l", "LIC-1")
     assert result.exit_code == 0, result.output
@@ -447,7 +486,7 @@ def test_tag_lists_list(api: Router) -> None:
 
 
 def test_tag_lists_list_without_license_filter(api: Router) -> None:
-    api.add("GET", "/v2/tag-lists", handler=paginated([], page_size=100))
+    api.add("GET", "/v2/tag-lists", handler=cursor_paginated([], page_size=100))
     save_profile("default")
     result = invoke("tag-lists", "list")
     assert result.exit_code == 0
@@ -509,42 +548,40 @@ def test_tag_lists_create_needs_a_license(api: Router) -> None:
     assert "needs license=" in result.stderr
 
 
+def _resolved(handle: str, status: str = "FOUND", obj: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {"handle": handle, "status": status, "matchCount": {"FOUND": 1, "NOT_FOUND": 0}.get(status, 2), "object": obj}
+
+
 def test_tag_lists_resolve_to_a_file(api: Router) -> None:
-    objects = [{"id": 10, "label": "TAG-A"}, {"id": 11, "label": "TAG-B"}]
-    api.add("GET", "/v2/tag-lists/{id}/resolve", handler=paginated(objects))
+    objects = [{"id": 10, "label": "TAG-A"}, {"id": 11, "label": "TAG-B"}, {"id": 12, "label": "TAG-C"}]
+    items = [_resolved(str(o["label"]), obj=o) for o in objects]
+    api.add("GET", "/v2/tag-lists/{id}/resolve", handler=cursor_paginated(items))
     save_profile("default")
     result = invoke("tag-lists", "resolve", "tl9", "-e", "METRC_ACTIVE_PACKAGES", "-o", "resolved.json")
     assert result.exit_code == 0, result.output
     assert json.loads(Path("resolved.json").read_text(encoding="utf-8")) == objects
-    assert "Resolved 2 objects to resolved.json" in result.stderr
-    request = api.requests("GET", "/v2/tag-lists/tl9/resolve")[0]
-    assert request.url.params["t3EndpointId"] == "METRC_ACTIVE_PACKAGES"
+    assert "Resolved 3 objects to resolved.json" in result.stderr
+    requests = api.requests("GET", "/v2/tag-lists/tl9/resolve")
+    assert len(requests) == 2
+    assert {r.url.params["t3EndpointId"] for r in requests} == {"METRC_ACTIVE_PACKAGES"}
 
 
 def test_tag_lists_resolve_failure_shows_the_handles(api: Router) -> None:
-    errors: list[Any] = [
-        {"handle": "TAG-A", "reason": "NOT_FOUND", "matchCount": 0},
-        {"handle": "TAG-B", "reason": "AMBIGUOUS", "matchCount": 2},
-        "not-a-dict",
-    ]
-    errors += [{"handle": f"handle-{i:03d}", "reason": "NOT_FOUND", "matchCount": 0} for i in range(3, 60)]
-    api.add(
-        "GET",
-        "/v2/tag-lists/{id}/resolve",
-        status=422,
-        json={"detail": "59 handles didn't resolve", "code": "TAG_LIST_UNRESOLVED_ENTRIES", "errors": errors},
-    )
+    items = [_resolved("TAG-OK", obj={"id": 1}), _resolved("TAG-A", "NOT_FOUND"), _resolved("TAG-B", "AMBIGUOUS")]
+    items += [_resolved(f"handle-{i:03d}", "NOT_FOUND") for i in range(3, 60)]
+    api.add("GET", "/v2/tag-lists/{id}/resolve", handler=cursor_paginated(items, page_size=25))
     save_profile("default")
     result = invoke("tag-lists", "resolve", "tl9")
     assert result.exit_code == 1
     err = result.stderr
-    assert "✗ 59 handles didn't resolve" in err
+    assert "✗ 59 of 60 entries in tag list tl9 didn't match exactly one object: 1 AMBIGUOUS, 58 NOT_FOUND." in err
     assert "Handles that didn't resolve" in err
     assert "TAG-A" in err and "NOT_FOUND" in err
     assert "TAG-B" in err and "AMBIGUOUS" in err
-    assert "not-a-dict" not in err
-    assert "handle-049" in err
-    assert "handle-050" not in err  # only the first 50 errors are listed
+    assert "TAG-OK" not in err
+    assert "handle-050" in err
+    assert "handle-051" not in err  # only the first 50 errors are listed
+    assert len(api.requests("GET", "/v2/tag-lists/tl9/resolve")) == 3
     assert list(Path.cwd().iterdir()) == []
 
 

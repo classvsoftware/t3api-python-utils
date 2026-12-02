@@ -176,7 +176,7 @@ t3api pull --inspect
 ### report
 
 ```bash
-t3api report ENDPOINT [-l LIC]... [--format F] [-o FILE] [--columns C] [-f FILTER]... [--sort S] [--url] [-p P]
+t3api report ENDPOINT [-l LIC]... [--format F] [-o FILE] [--columns C] [-f FILTER]... [--sort S] [--tag-list ID] [--url] [-p P]
 ```
 
 Downloads a [server-side report](reports-and-tag-lists.md#reports).
@@ -189,6 +189,7 @@ Downloads a [server-side report](reports-and-tag-lists.md#reports).
 | `-o`, `--output` | File to write. Without it, `<ENDPOINT>__<time>.<format>` in the current folder. |
 | `--columns` | Comma-separated columns. |
 | `-f`, `--filter`, `--sort` | As for `pull`. |
+| `--tag-list` | A [tag list](reports-and-tag-lists.md#a-whole-list-as-a-report)'s ID: one row per entry, in list order. Use the list's license, and no `--filter` or `--sort`. If any entry doesn't match exactly one row, prints a table of them and exits 1. |
 | `--url` | Print a report URL containing the secret key instead of downloading. See [the warning](reports-and-tag-lists.md#report-urls-for-spreadsheets). |
 
 With `--format googleSheets`, it prints the new sheet's URL.
@@ -197,6 +198,7 @@ With `--format googleSheets`, it prints the new sheet's URL.
 t3api report ITEMS_REPORT -l LIC-00001 -o items.xlsx
 t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 -l LIC-00002 --columns label,quantity,locationName -o packages.csv
 t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --url
+t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --tag-list "$LIST_ID" -o room-a.xlsx
 ```
 
 ### inspect
@@ -220,7 +222,7 @@ t3api tag-lists resolve LIST_ID [--endpoint E] [-o FILE] [-p P]
 |---|---|
 | `tag-lists list` | Your tag lists with their ID, name, license, endpoint, entry count and scanned count. |
 | `tag-lists create` | Creates a list from one column (`--column` / `-c`) of a CSV or TSV file. `--name` defaults to the file name. `--endpoint` / `-e` sets the collection it resolves against by default. `--shared` makes it visible to everyone with access to the license. Prints the new list's ID on stdout. |
-| `tag-lists resolve` | Resolves a list to its objects and writes them like `pull` does (`-o` picks CSV, JSON or JSON Lines). `--endpoint` / `-e` resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1. |
+| `tag-lists resolve` | Resolves a list to its objects and writes them like `pull` does (`-o` picks CSV, JSON or JSON Lines). `--endpoint` / `-e` resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1. `report --tag-list` gets a whole list as a spreadsheet in one request instead. |
 
 ```bash
 LIST_ID=$(t3api tag-lists create labels.csv -c label -e METRC_ACTIVE_PACKAGES --name "Room A")

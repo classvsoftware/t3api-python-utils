@@ -47,6 +47,7 @@ def _query(
     filter_logic: str | None,
     sort: str | None,
     row_limit: int | None,
+    tag_list: str | None,
     params: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     if format not in FORMATS:
@@ -64,6 +65,8 @@ def _query(
         query["sort"] = sort
     if row_limit is not None:
         query["rowLimit"] = row_limit
+    if tag_list:
+        query["tagListId"] = tag_list
     return query
 
 
@@ -79,6 +82,7 @@ def report(
     filter_logic: str | None = None,
     sort: str | None = None,
     row_limit: int | None = None,
+    tag_list: str | None = None,
     delivery: str | None = None,
     email: str | None = None,
     params: Mapping[str, Any] | None = None,
@@ -96,12 +100,20 @@ def report(
         filter_logic: ``"and"`` or ``"or"``, as in :meth:`T3Client.collect`.
         sort: ``field:asc`` or ``field:desc``.
         row_limit: Stop after this many rows.
+        tag_list: A tag list's ID (``tagListId``). The report has one row per
+            entry, in the order they were added. ``licenses`` must be the
+            list's one license, and ``filter``, ``filter_logic``, ``sort`` and
+            ``row_limit`` can't be used with it.
         delivery: ``"email"`` asks the server to email the report to ``email``.
         params: Any other query parameters, by their spec names.
 
     Returns:
         The file path with ``to=``; parsed JSON for ``format="json"`` or email
         delivery; the sheet URL for ``googleSheets``; otherwise ``bytes``.
+
+    Raises:
+        TagListResolveError: with ``tag_list``, some entries matched no row or
+            several. ``errors`` lists them (the first 1,000).
     """
     if format is None:
         format = _SUFFIX_FORMATS.get(Path(to).suffix.lower(), "csv") if to else "csv"
@@ -112,7 +124,8 @@ def report(
     ep = client._resolve(endpoint, method="GET", kind="report")
     query = _query(
         client, licenses=licenses, format=format, columns=columns, filter=filter,
-        filter_logic=filter_logic, sort=sort, row_limit=row_limit, params=params,
+        filter_logic=filter_logic, sort=sort, row_limit=row_limit, tag_list=tag_list,
+        params=params,
     )  # fmt: skip
     if delivery:
         query["delivery"] = delivery
@@ -149,13 +162,15 @@ def report_url(
     filter_logic: str | None = None,
     sort: str | None = None,
     row_limit: int | None = None,
+    tag_list: str | None = None,
     params: Mapping[str, Any] | None = None,
 ) -> str:
     """A report URL with the secret key in ``?secretKey=``, for Excel or Google Sheets.
 
     It sends no request. Anyone with the URL can use the key: deleting the key
     (``t3api keys revoke``) is the only way to cut off a leaked URL, because
-    rotating keeps the same key value.
+    rotating keeps the same key value. The arguments are as for :func:`report`;
+    with ``tag_list``, the spreadsheet follows the list as it changes.
     """
     key = client.secret_key
     if key is None:
@@ -166,7 +181,8 @@ def report_url(
     ep = client._resolve(endpoint, method="GET", kind="report")
     query = _query(
         client, licenses=licenses, format=format, columns=columns, filter=filter,
-        filter_logic=filter_logic, sort=sort, row_limit=row_limit, params=params,
+        filter_logic=filter_logic, sort=sort, row_limit=row_limit, tag_list=tag_list,
+        params=params,
     )  # fmt: skip
     client.spec.check_params(
         ep, query, {}, has_body=False, python_names={"licenseNumber": "licenses"}

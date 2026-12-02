@@ -39,7 +39,7 @@ def test_metrc_write_is_a_dry_run_by_default(
     assert "submit" not in request.url.params
     assert request.url.params["licenseNumber"] == "LIC-1"
     assert body_of(request) == {"id": 1}
-    assert "dry run: pass submit=True to send POST /v2/items/discontinue to Metrc" in caplog.text
+    assert "dry run: pass submit=True to send POST /v2/items/discontinue (METRC_DISCONTINUE_ITEM) to Metrc" in caplog.text
 
 
 def test_metrc_write_submit_true_sends_submit(
@@ -52,6 +52,15 @@ def test_metrc_write_submit_true_sends_submit(
     assert result.message == "Success"
     assert router.calls[0].url.params["submit"] == "true"
     assert "dry run" not in caplog.text
+
+
+def test_metrc_write_by_endpoint_id(client: T3Client, router: Router) -> None:
+    router.add("POST", DISCONTINUE, json={"message": "Success"})
+    result = client.post("METRC_DISCONTINUE_ITEM", license="LIC-1", json={"id": 1}, submit=True)
+    assert result.dry_run is False
+    (request,) = router.calls
+    assert request.url.path == DISCONTINUE
+    assert request.url.params["submit"] == "true"
 
 
 def test_metrc_write_submit_false_is_a_dry_run(client: T3Client, router: Router) -> None:
@@ -230,7 +239,7 @@ def test_object_sent_to_an_array_route_warns(
     router.add("POST", CHANGE_LOCATIONS, status=500, json={"detail": "An unexpected error occurred."})
     with pytest.raises(ServerError):
         client.post(CHANGE_LOCATIONS, license="LIC-1", json={"id": 1, "locationId": 2})
-    assert "POST /v2/packages/change-locations takes a list of objects, even for one object" in caplog.text
+    assert "POST /v2/packages/change-locations (METRC_CHANGE_PACKAGE_LOCATIONS) takes a list of objects, even for one object" in caplog.text
     assert "json=[body]" in caplog.text
 
 
@@ -239,7 +248,7 @@ def test_list_sent_to_an_object_route_warns(
 ) -> None:
     router.add("POST", DISCONTINUE, json={"message": "Dry run"})
     client.post(DISCONTINUE, license="LIC-1", json=[{"id": 1}])
-    assert "POST /v2/items/discontinue takes one object, not a list." in caplog.text
+    assert "POST /v2/items/discontinue (METRC_DISCONTINUE_ITEM) takes one object, not a list." in caplog.text
 
 
 def test_matching_body_shapes_do_not_warn(

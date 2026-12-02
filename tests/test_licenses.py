@@ -14,7 +14,7 @@ import t3api_utils as t3
 from t3api_utils.auth.credentials import SecretKeyAuth
 from t3api_utils.client import T3Client
 from t3api_utils.errors import NetworkError, T3Error, UnknownLicense
-from tests.conftest import Router, paginated
+from tests.conftest import Router, cursor_paginated, paginated
 
 pytestmark = pytest.mark.license_check
 
@@ -45,7 +45,7 @@ def api(router: Router) -> Router:
     router.add("POST", DISCONTINUE, json={"message": "Dry run"})
     router.add("GET", MANIFEST, content=b"%PDF", headers={"content-type": "application/pdf"})
     router.add("GET", "/v2/items/report", content=b"a,b\n", headers={"content-type": "text/csv"})
-    router.add("GET", "/v2/tag-lists", handler=paginated([]))
+    router.add("GET", "/v2/tag-lists", handler=cursor_paginated([]))
     router.add("POST", "/v2/tag-lists", json={"id": "tl-1", "name": "x"})
     router.add("GET", "/v2/saved-reports", handler=paginated([]))
     return router

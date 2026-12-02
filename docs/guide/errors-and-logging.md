@@ -17,7 +17,7 @@ T3Error
     ├── AuthError        401, 403
     ├── NotFound         404
     ├── ValidationError  400, 422
-    │   └── TagListResolveError
+    │   └── TagListResolveError  tag-list handles that matched zero or several objects
     ├── RateLimited      429, after retries
     └── ServerError      5xx
 ```
@@ -50,6 +50,12 @@ except t3.T3Error as exc:
 The message reads like
 `422 Unprocessable Entity from POST /v2/items/discontinue: <detail>`, with the
 hint on the next line when there is one.
+
+`TagListResolveError` is the one `APIError` that can follow successful
+responses. `client.tag_lists.resolve()` raises it after reading a list whose
+pages all answered 200, so its `status_code` is 200, `response` is the last
+page's and the message is its `detail`. A report with `tag_list=` raises it
+from the server's 422.
 
 ```python
 import t3api_utils as t3

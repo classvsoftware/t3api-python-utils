@@ -1,8 +1,11 @@
 """Tag lists: server-side lists of handles (usually tag labels) that resolve to objects.
 
-``client.tag_lists`` wraps ``/v2/tag-lists``. Resolving is all or nothing: if
-any handle matches zero objects or several, the server answers 422 and
-:class:`~t3api_utils.errors.TagListResolveError` carries the per-handle errors.
+``client.tag_lists`` wraps ``/v2/tag-lists``. Lists, entries and resolved
+entries are read page by page with a cursor. Each resolved entry has a
+``status``. ``resolve()`` is all or nothing: it raises
+:class:`~t3api_utils.errors.TagListResolveError` with the per-handle errors if
+any handle matches zero objects or several. ``resolve_entries()`` returns every
+entry's status instead.
 """
 
 from __future__ import annotations
@@ -10,20 +13,27 @@ from __future__ import annotations
 import builtins
 import csv
 import logging
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import quote
 
+from t3api_utils.errors import TagListResolveError
 from t3api_utils.local import get_path
 
 if TYPE_CHECKING:
+    import httpx2
+
     from t3api_utils.client import T3Client
 
 logger = logging.getLogger("t3api_utils")
 
 BASE = "/v2/tag-lists"
-MAX_ENTRIES = 5000
+ENTRIES_PER_REQUEST = 5000
+MAX_ENTRIES = ENTRIES_PER_REQUEST  # the 2.1 name, kept so existing imports work
+PAGE_SIZE = 500
+FOUND = "FOUND"
 Visibility = Literal["USER", "LICENSE"]
 Entry = str | Mapping[str, Any]
 
@@ -32,7 +42,7 @@ def _url(list_id: str, suffix: str = "") -> str:
     return f"{BASE}/{quote(str(list_id), safe='')}{suffix}"
 
 
-def _chunks(items: Sequence[Any], size: int = MAX_ENTRIES) -> Iterator[Sequence[Any]]:
+def _chunks(items: Sequence[Any], size: int = ENTRIES_PER_REQUEST) -> Iterator[Sequence[Any]]:
     for start in range(0, len(items), size):
         yield items[start : start + size]
 
@@ -95,7 +105,7 @@ class TagLists:
         archived: bool | None = None,
     ) -> builtins.list[dict[str, Any]]:
         """Every tag list you can see for a license (default: the client's), optionally narrowed."""
-        query: dict[str, Any] = {"pageSize": 100}
+        query: dict[str, Any] = {"pageSize": PAGE_SIZE}
         lic = license or self._client.license  # the spec marks licenseNumber required
         if lic:
             query["licenseNumber"] = lic
@@ -106,7 +116,8 @@ class TagLists:
             query["t3EndpointId"] = endpoint
         if archived is not None:
             query["archived"] = "true" if archived else "false"
-        return self._client._load_pages(BASE, query, label="tag lists", progress=False)
+        lists, _ = self._client._load_cursor_pages(BASE, query, label="tag lists", progress=False)
+        return lists
 
     def get(self, list_id: str) -> TagList:
         """Fetch one tag list by ID."""
@@ -122,7 +133,7 @@ class TagLists:
         handles: Iterable[Entry] | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> TagList:
-        """Create a list, adding ``handles`` in chunks of 5,000."""
+        """Create a list, sending ``handles`` 5,000 per request."""
         lic = license or self._client.license
         if not lic:
             raise ValueError("create() needs license= (or a default license on the profile).")
@@ -134,18 +145,11 @@ class TagLists:
         if metadata is not None:
             body["metadata"] = dict(metadata)
         if entries:
-            body["entries"] = entries[:MAX_ENTRIES]
+            body["entries"] = entries[:ENTRIES_PER_REQUEST]
         tag_list = TagList(self, _unwrap(self._client._call("POST", BASE, json=body)))
-        if len(entries) > MAX_ENTRIES:
-            self.add(tag_list.id, entries[MAX_ENTRIES:])
+        if len(entries) > ENTRIES_PER_REQUEST:
+            self.add(tag_list.id, entries[ENTRIES_PER_REQUEST:])
             tag_list.refresh()
-            logger.warning(
-                "Tag list %r has %d entries. The server resolves lists of at most %d entries, "
-                "so split it into smaller lists to use resolve().",
-                name,
-                len(entries),
-                MAX_ENTRIES,
-            )
         return tag_list
 
     def from_rows(
@@ -229,10 +233,11 @@ class TagLists:
         return merged
 
     def entries(self, list_id: str) -> builtins.list[dict[str, Any]]:
-        """Every entry in the list."""
-        return self._client._load_pages(
-            _url(list_id, "/entries"), {"pageSize": 100}, label="tag list entries", progress=False
+        """Every entry in the list, in the order they were added."""
+        entries, _ = self._client._load_cursor_pages(
+            _url(list_id, "/entries"), {"pageSize": PAGE_SIZE}, label="tag list entries", progress=False
         )
+        return entries
 
     def resolve(
         self,
@@ -246,10 +251,58 @@ class TagLists:
         """The objects the list's handles stand for, in the order they were added.
 
         ``endpoint`` is a collection's endpoint ID, such as
-        ``METRC_ACTIVE_PACKAGES``; it defaults to the list's own. Raises
-        :class:`~t3api_utils.errors.TagListResolveError` if any handle matches
-        zero objects or several.
+        ``METRC_ACTIVE_PACKAGES``; it defaults to the list's own. Every page is
+        read before anything is returned or raised.
+
+        Raises:
+            TagListResolveError: some handles matched zero objects or several.
+                Its ``errors`` lists each one. :meth:`resolve_entries` returns
+                every entry's status instead of raising.
         """
+        items, response = self._resolve_pages(list_id, endpoint, mask=mask, include=include, progress=progress)
+        errors = [
+            {"handle": item.get("handle"), "reason": item.get("status"), "matchCount": item.get("matchCount")}
+            for item in items
+            if item.get("status") != FOUND
+        ]
+        if errors:
+            raise _unresolved(list_id, errors, len(items), response)
+        return [item["object"] for item in items]
+
+    def resolve_entries(
+        self,
+        list_id: str,
+        endpoint: str | None = None,
+        *,
+        mask: str | Sequence[str] | None = None,
+        include: Sequence[str] | None = None,
+        progress: bool | None = None,
+    ) -> builtins.list[dict[str, Any]]:
+        """Every entry and what it resolved to, in the order they were added.
+
+        Unlike :meth:`resolve`, it doesn't raise for handles that matched zero
+        objects or several. Each item is the entry (``handle``, ``name``,
+        ``metadata``, ``scannedAt``, ...) plus:
+
+        - ``status``: ``FOUND``, ``NOT_FOUND`` or ``AMBIGUOUS``;
+        - ``matchCount``: how many objects have the handle;
+        - ``object``: the object when ``status`` is ``FOUND``, else ``None``.
+          ``mask`` and ``include`` apply to it.
+
+        The arguments are as for :meth:`resolve`.
+        """
+        items, _ = self._resolve_pages(list_id, endpoint, mask=mask, include=include, progress=progress)
+        return items
+
+    def _resolve_pages(
+        self,
+        list_id: str,
+        endpoint: str | None,
+        *,
+        mask: str | Sequence[str] | None,
+        include: Sequence[str] | None,
+        progress: bool | None,
+    ) -> tuple[builtins.list[dict[str, Any]], httpx2.Response]:
         query: dict[str, Any] = {}
         if endpoint:
             query["t3EndpointId"] = endpoint
@@ -257,7 +310,7 @@ class TagLists:
             query["collectionMask"] = mask if isinstance(mask, str) else ",".join(mask)
         if include:
             query["include"] = builtins.list(include)
-        return self._client._load_pages(
+        return self._client._load_cursor_pages(
             _url(list_id, "/resolve"), query, label="resolving tag list", progress=progress
         )
 
@@ -267,6 +320,17 @@ def _unwrap(data: Any) -> dict[str, Any]:
         inner: dict[str, Any] = data["data"]
         return inner
     return data if isinstance(data, dict) else {}
+
+
+def _unresolved(
+    list_id: str, errors: list[dict[str, Any]], total: int, response: httpx2.Response
+) -> TagListResolveError:
+    counts = Counter(str(error["reason"]) for error in errors)
+    breakdown = ", ".join(f"{count} {reason}" for reason, count in sorted(counts.items()))
+    detail = f"{len(errors)} of {total} entries in tag list {list_id} didn't match exactly one object: {breakdown}."
+    return TagListResolveError(
+        detail, response=response, detail=detail, errors=errors, code="TAG_LIST_UNRESOLVED_ENTRIES"
+    )
 
 
 class TagList:
@@ -329,7 +393,7 @@ class TagList:
         return self._owner.scan(self.id, handles, scanned_at)
 
     def entries(self) -> list[dict[str, Any]]:
-        """Every entry in the list."""
+        """Every entry in the list, in the order they were added."""
         return self._owner.entries(self.id)
 
     def resolve(
@@ -342,3 +406,14 @@ class TagList:
     ) -> list[dict[str, Any]]:
         """Resolve the list to its objects; see :meth:`TagLists.resolve`."""
         return self._owner.resolve(self.id, endpoint, mask=mask, include=include, progress=progress)
+
+    def resolve_entries(
+        self,
+        endpoint: str | None = None,
+        *,
+        mask: str | Sequence[str] | None = None,
+        include: Sequence[str] | None = None,
+        progress: bool | None = None,
+    ) -> list[dict[str, Any]]:
+        """Every entry with its status and object; see :meth:`TagLists.resolve_entries`."""
+        return self._owner.resolve_entries(self.id, endpoint, mask=mask, include=include, progress=progress)

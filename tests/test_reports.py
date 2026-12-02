@@ -14,7 +14,7 @@ import pytest
 from t3api_utils._http import REPORT_TIMEOUT
 from t3api_utils.auth.credentials import BearerAuth, SecretKeyAuth
 from t3api_utils.client import T3Client
-from t3api_utils.errors import NetworkError, SpecError, T3Error, ValidationError
+from t3api_utils.errors import NetworkError, SpecError, T3Error, TagListResolveError, ValidationError
 from tests.conftest import Router
 
 REPORT = "/v2/items/report"
@@ -305,6 +305,37 @@ def test_inline_delivery_is_sent(client: T3Client, csv_report: Router) -> None:
     assert params_of(csv_report)["delivery"] == "inline"
 
 
+# --------------------------------------------------------------------------- tag_list=
+
+
+def test_report_with_a_tag_list(client: T3Client, csv_report: Router) -> None:
+    assert client.report("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1") == CSV
+    params = params_of(csv_report)
+    assert params["tagListId"] == "tl-1"
+    assert set(params.keys()) == {"licenseNumber", "contentType", "tagListId"}
+
+
+def test_report_with_unresolved_tag_list_entries_raises(client: T3Client, router: Router, tmp_path: Path) -> None:
+    errors = [
+        {"handle": "A1", "reason": "NOT_FOUND", "matchCount": 0},
+        {"handle": "A2", "reason": "AMBIGUOUS", "matchCount": 2},
+    ]
+    router.add(
+        "GET",
+        REPORT,
+        status=422,
+        json={"code": "TAG_LIST_UNRESOLVED_ENTRIES", "detail": "2 of 3 entries did not resolve", "errors": errors},
+        headers={"content-type": "application/problem+json"},
+    )
+    target = tmp_path / "reports" / "items.csv"
+    with pytest.raises(TagListResolveError) as info:
+        client.report("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1", to=target)
+    assert info.value.errors == errors
+    assert info.value.status_code == 422
+    assert info.value.detail == "2 of 3 entries did not resolve"
+    assert list(target.parent.iterdir()) == []
+
+
 # --------------------------------------------------------------------------- report_url
 
 
@@ -350,6 +381,12 @@ def test_report_url_defaults(router: Router) -> None:
         "contentType": ["csv"],
         "secretKey": ["test-secret-key"],
     }
+
+
+def test_report_url_with_a_tag_list(client: T3Client, router: Router) -> None:
+    url = client.report_url("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1")
+    assert router.calls == []
+    assert parse_qs(urlsplit(url).query)["tagListId"] == ["tl-1"]
 
 
 def test_report_url_warns_every_call(client: T3Client, caplog: pytest.LogCaptureFixture) -> None:

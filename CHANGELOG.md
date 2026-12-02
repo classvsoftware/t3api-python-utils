@@ -1,5 +1,60 @@
 # Changelog
 
+## 2.2.0
+
+For the T3 API's new tag list paging. Upgrade before using tag lists against
+it: 2.1.0 reads only the first page of `list()`, `entries()` and `resolve()`,
+and its `resolve()` returns the entries rather than their objects.
+
+### Changed
+
+- **Tag lists page by cursor.** `client.tag_lists.list()`, `entries()` and
+  `resolve()` send each page's `nextCursor` back as `cursor` while `hasMore`
+  is true, as the API now requires; it no longer accepts `page` or returns
+  `totalPages` on these routes. Pages are read one after another rather than
+  in parallel. `list()` and `entries()` ask for 500 rows a page (was 100). A
+  response without `data` and `hasMore` raises `SpecError` instead of being
+  read as one page.
+- **`resolve()` keeps its contract**: the objects in the order the entries
+  were added, or `TagListResolveError` when any handle matched zero objects or
+  several. The server now answers every page with a 200 and a status per
+  entry, so `resolve()` raises once it has read the whole list. `errors` keeps
+  its shape (`handle`, `reason`, `matchCount`) and lists every failing handle,
+  and `code` is `TAG_LIST_UNRESOLVED_ENTRIES`. `status_code` is now 200 and
+  `response` is the last page's; both were the server's 422.
+- **No list size limit.** A tag list can hold any number of entries, so
+  `create()` no longer warns about lists of more than 5,000. Each request
+  still carries at most 5,000, and larger batches are still sent in chunks.
+  `t3api_utils.tag_lists.ENTRIES_PER_REQUEST` is the new name for
+  `MAX_ENTRIES`, which still works.
+- **Refreshed the bundled spec.**
+  - The three tag-list `GET` routes are now cursor-paginated, so they're
+    classified as `other` rather than `collection`, and `collect()` no longer
+    accepts them. Use `client.tag_lists`.
+  - 80 of the 85 Metrc write routes now have endpoint IDs, so
+    `client.post("METRC_DISCONTINUE_ITEM", ...)` works as well as the path,
+    and labels in messages read
+    `POST /v2/items/discontinue (METRC_DISCONTINUE_ITEM)`.
+  - `/super` collections declare `pageSize` at most 50, so `collect()` now
+    caps their page size at 50.
+  - 58 report routes take `tagListId` (see `tag_list=` below).
+  - Metrc write routes take `applyDynamicConfirmation`, which has T3 confirm
+    the write with Metrc before answering. Pass it with
+    `params={"applyDynamicConfirmation": "true"}`.
+
+### Added
+
+- **`resolve_entries()`** on `client.tag_lists` and `TagList`: every entry,
+  in the order added, with `status` (`FOUND`, `NOT_FOUND` or `AMBIGUOUS`),
+  `matchCount` and `object` (the object when `FOUND`, else `None`). It never
+  raises for a bad handle. Takes the same arguments as `resolve()`.
+- **`tag_list=` on `report()` and `report_url()`, and `--tag-list` on
+  `t3api report`**: one report row per entry, in list order, in one request.
+  Pass the list's license, and no `filter`, `filter_logic`, `sort` or
+  `row_limit`. If any entry matches no row or several, the server answers 422
+  and the library raises `TagListResolveError` with the first 1,000 in
+  `errors`.
+
 ## 2.1.0
 
 Changes from writing and testing the T3 example scripts against 2.0.1.

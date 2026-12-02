@@ -190,7 +190,17 @@ class TagListResolveError(ValidationError):
     """A tag list didn't resolve: some handles matched zero or several objects.
 
     ``errors`` holds one dict per failing handle, with ``handle``, ``reason``
-    (``NOT_FOUND`` or ``AMBIGUOUS``) and ``matchCount``.
+    (``NOT_FOUND`` or ``AMBIGUOUS``) and ``matchCount``. ``code`` is
+    ``TAG_LIST_UNRESOLVED_ENTRIES``.
+
+    Two things raise it:
+
+    - ``client.tag_lists.resolve()``, once it has read every page. The
+      server answers each page with a 200 and gives each entry a status, so
+      ``status_code`` is 200, ``response`` is the last page's, and ``errors``
+      lists every failing handle.
+    - A report with ``tag_list=`` (``tagListId``), which the server rejects
+      with a 422 listing the first 1,000 failing handles.
     """
 
 
@@ -284,10 +294,7 @@ def error_from_response(
         hint = _auth_hint(status, code, credential_kind)
     elif status == 404:
         cls = NotFound
-    elif status == 422 and (
-        code == "TAG_LIST_UNRESOLVED_ENTRIES"
-        or (path.startswith("/v2/tag-lists/") and path.endswith("/resolve"))
-    ):
+    elif status == 422 and code == "TAG_LIST_UNRESOLVED_ENTRIES":
         cls = TagListResolveError
     elif status in (400, 422):
         cls = ValidationError

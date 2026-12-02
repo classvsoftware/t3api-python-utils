@@ -189,27 +189,20 @@ def test_422_with_tag_list_code_is_tag_list_resolve_error() -> None:
     errors = [{"handle": "ABC", "reason": "NOT_FOUND", "matchCount": 0}]
     response = make_response(
         422,
-        path="/v2/somewhere",
+        path="/v2/packages/active/report",
         json={"title": "Unresolved", "code": "TAG_LIST_UNRESOLVED_ENTRIES", "errors": errors},
     )
     exc = error_from_response(response)
     assert type(exc) is TagListResolveError
     assert exc.errors == errors
     assert exc.detail == "Unresolved"
+    assert exc.status_code == 422
 
 
-def test_422_on_resolve_path_is_tag_list_resolve_error() -> None:
-    response = make_response(422, path="/v2/tag-lists/42/resolve", json={"detail": "2 handles failed"})
-    assert type(error_from_response(response)) is TagListResolveError
-
-
-def test_422_elsewhere_is_plain_validation_error() -> None:
-    assert type(error_from_response(make_response(422, path="/v2/tag-lists/42", json={"detail": "x"}))) is (
-        ValidationError
-    )
-    assert type(error_from_response(make_response(422, path="/v2/other/resolve", json={"detail": "x"}))) is (
-        ValidationError
-    )
+@pytest.mark.parametrize("path", ["/v2/tag-lists/42", "/v2/tag-lists/42/resolve", "/v2/other/resolve"])
+def test_422_without_the_code_is_plain_validation_error(path: str) -> None:
+    # Resolve answers 200 with a status per entry, so the path alone means nothing.
+    assert type(error_from_response(make_response(422, path=path, json={"detail": "x"}))) is ValidationError
 
 
 def test_400_with_tag_list_code_stays_validation_error() -> None:

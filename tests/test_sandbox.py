@@ -92,6 +92,11 @@ def test_tag_list_round_trip(sandbox: t3.T3Client, license_number: str) -> None:
     try:
         resolved = tag_list.resolve()
         assert [r["label"] for r in resolved] == labels
+        entries = tag_list.resolve_entries(mask=["id", "label"])
+        assert [(e["handle"], e["status"], e["object"]["label"]) for e in entries] == [
+            (label, "FOUND", label) for label in labels
+        ]
+        assert [e["handle"] for e in tag_list.entries()] == labels
     finally:
         tag_list.update(archived=True)
 

@@ -95,7 +95,7 @@ def test_validate_only_sends_dry_runs(client: T3Client, api: FakeDiscontinue) ->
     assert api.submits == []
     assert [r.message for r in result] == ["Dry run"] * 3
     assert result.rows[0].data == {"message": "Dry run", "id": 1}
-    assert result.endpoint == "POST /v2/items/discontinue"
+    assert result.endpoint == "POST /v2/items/discontinue (METRC_DISCONTINUE_ITEM)"
 
 
 def test_bulk_sends_license_and_rows(client: T3Client, router: Router, api: FakeDiscontinue) -> None:
@@ -119,7 +119,7 @@ def test_invalid_rows_without_submit_return_results(
     assert isinstance(bad.error, ValidationError)
     assert api.submits == []
     assert "1 of 3 rows failed validation" in caplog.text
-    assert "POST /v2/items/discontinue: 2 passed validation, 1 failed validation" in caplog.text
+    assert "POST /v2/items/discontinue (METRC_DISCONTINUE_ITEM): 2 passed validation, 1 failed validation" in caplog.text
 
 
 def test_invalid_row_message_falls_back_to_error_text(client: T3Client, api: FakeDiscontinue) -> None:
@@ -271,7 +271,7 @@ def test_empty_rows(client: T3Client, api: FakeDiscontinue) -> None:
     result = client.bulk(DISCONTINUE, [], license="LIC-1", submit=True, progress=True)
     assert len(result) == 0
     assert result.ok
-    assert result.summary() == "POST /v2/items/discontinue: no rows"
+    assert result.summary() == "POST /v2/items/discontinue (METRC_DISCONTINUE_ITEM): no rows"
 
 
 # --------------------------------------------------------------------------- arguments
@@ -536,7 +536,7 @@ def test_ask_shows_a_summary_and_submits_on_yes(
     assert statuses(result) == ["submitted", "submitted"]
     assert api.dry_runs == [1, 2] and api.submits == [1, 2]
     err = capsys.readouterr().err
-    assert "── POST /v2/items/discontinue ──" in err
+    assert "── POST /v2/items/discontinue (METRC_DISCONTINUE_ITEM) ──" in err
     assert "License: LIC-1" in err
     assert "Rows: 2 passed validation" in err
     assert "not whether the records it names exist" in err

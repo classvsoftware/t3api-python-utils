@@ -4,24 +4,64 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 
+from t3api_utils import _console
 from t3api_utils.auth.credentials import SecretKeyAuth
 from t3api_utils.client import T3Client
-from t3api_utils.errors import NotFound, TagListResolveError
-from t3api_utils.tag_lists import MAX_ENTRIES, TagList, normalize_entries, read_handles
-from tests.conftest import Router, paginated
+from t3api_utils.errors import NotFound, SpecError, TagListResolveError
+from t3api_utils.tag_lists import ENTRIES_PER_REQUEST, MAX_ENTRIES, TagList, normalize_entries, read_handles
+from tests.conftest import Router, cursor_paginated, paginated
 
 LIST = {"id": "tl-1", "name": "Room A", "licenseNumber": "LIC-1", "t3EndpointId": "METRC_ACTIVE_PACKAGES", "entryCount": 2}
+RESOLVE = "/v2/tag-lists/{tag_list_id}/resolve"
 
 
 def body_of(request: httpx2.Request) -> Any:
     return json.loads(request.content)
+
+
+def resolved(
+    handle: str, status: str = "FOUND", match_count: int = 1, obj: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """One item from /resolve: the entry's fields plus status, matchCount and object."""
+    return {
+        "handle": handle,
+        "name": None,
+        "metadata": None,
+        "scannedAt": None,
+        "scannedBy": None,
+        "createdAt": "2026-12-01T00:00:00Z",
+        "createdBy": "user-1",
+        "status": status,
+        "matchCount": match_count,
+        "object": obj,
+    }
+
+
+@pytest.fixture
+def bars(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Every progress bar opened: its label, total, whether it shows, and how far it advanced."""
+    opened: list[dict[str, Any]] = []
+
+    @contextmanager
+    def fake_bar(label: str, total: int | None, enabled: bool) -> Iterator[Callable[[int], None]]:
+        bar: dict[str, Any] = {"label": label, "total": total, "enabled": enabled, "advanced": 0}
+        opened.append(bar)
+
+        def advance(n: int = 1) -> None:
+            bar["advanced"] += n
+
+        yield advance
+
+    monkeypatch.setattr(_console, "progress_bar", fake_bar)
+    return opened
 
 
 @pytest.fixture
@@ -121,18 +161,19 @@ def test_read_handles_empty_file(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- list / get
 
 
-def test_list_reads_every_page(client: T3Client, router: Router) -> None:
+def test_list_reads_every_page_by_cursor(client: T3Client, router: Router) -> None:
     lists = [{"id": f"tl-{i}"} for i in range(5)]
-    router.add("GET", "/v2/tag-lists", handler=paginated(lists, page_size=2))
+    router.add("GET", "/v2/tag-lists", handler=cursor_paginated(lists, page_size=2))
     assert client.tag_lists.list() == lists
-    params = router.calls[0].url.params
-    assert params["pageSize"] == "100"
-    assert set(params.keys()) == {"pageSize"}
-    assert len(router.calls) == 3
+    assert [dict(r.url.params) for r in router.calls] == [
+        {"pageSize": "500"},
+        {"pageSize": "500", "cursor": "2"},
+        {"pageSize": "500", "cursor": "4"},
+    ]
 
 
 def test_list_license_defaults_to_client_license(lic_client: T3Client, router: Router) -> None:
-    router.add("GET", "/v2/tag-lists", handler=paginated([]))
+    router.add("GET", "/v2/tag-lists", handler=cursor_paginated([]))
     lic_client.tag_lists.list()
     lic_client.tag_lists.list(license="LIC-2")
     assert [r.url.params["licenseNumber"] for r in router.calls] == ["LIC-1", "LIC-2"]
@@ -140,7 +181,7 @@ def test_list_license_defaults_to_client_license(lic_client: T3Client, router: R
 
 @pytest.mark.parametrize(("archived", "expected"), [(True, "true"), (False, "false")])
 def test_list_filters(client: T3Client, router: Router, archived: bool, expected: str) -> None:
-    router.add("GET", "/v2/tag-lists", handler=paginated([]))
+    router.add("GET", "/v2/tag-lists", handler=cursor_paginated([]))
     client.tag_lists.list(
         license="LIC-1", visibility="LICENSE", endpoint="METRC_ACTIVE_PACKAGES", archived=archived
     )
@@ -231,10 +272,14 @@ def test_create_without_license_raises(client: T3Client, router: Router) -> None
     assert router.calls == []
 
 
+def test_max_entries_is_the_old_name_for_entries_per_request() -> None:
+    assert MAX_ENTRIES == ENTRIES_PER_REQUEST == 5000
+
+
 def test_create_with_more_than_5000_handles(
     lic_client: T3Client, router: Router, caplog: pytest.LogCaptureFixture
 ) -> None:
-    handles = [f"H{i:05d}" for i in range(MAX_ENTRIES * 2 + 1)]
+    handles = [f"H{i:05d}" for i in range(ENTRIES_PER_REQUEST * 2 + 1)]
     added: list[int] = []
 
     def add_entries(request: httpx2.Request) -> httpx2.Response:
@@ -247,13 +292,14 @@ def test_create_with_more_than_5000_handles(
     router.add("GET", "/v2/tag-lists/{tag_list_id}", json={"data": {"id": "tl-new", "name": "Big", "entryCount": len(handles)}})
     with caplog.at_level(logging.WARNING, logger="t3api_utils"):
         tag_list = lic_client.tag_lists.create("Big", handles=handles)
-    assert "resolves lists of at most 5000 entries" in caplog.text
+    # A list has no size limit, only each request does, so there's nothing to warn about.
+    assert caplog.text == ""
 
     create_body = body_of(router.requests("POST", "/v2/tag-lists")[0])
-    assert [e["handle"] for e in create_body["entries"]] == handles[:MAX_ENTRIES]
-    assert added == [MAX_ENTRIES, 1]
+    assert [e["handle"] for e in create_body["entries"]] == handles[:ENTRIES_PER_REQUEST]
+    assert added == [ENTRIES_PER_REQUEST, 1]
     second = body_of(router.requests("POST", "/v2/tag-lists/tl-new/entries")[0])
-    assert second["entries"][0] == {"handle": handles[MAX_ENTRIES]}
+    assert second["entries"][0] == {"handle": handles[ENTRIES_PER_REQUEST]}
     # The list is re-read so its entry count is current.
     assert len(router.requests("GET", "/v2/tag-lists/tl-new")) == 1
     assert tag_list.data["entryCount"] == len(handles)
@@ -346,9 +392,9 @@ def test_add_chunks_and_sums_counts(client: T3Client, router: Router) -> None:
         return httpx2.Response(200, json={"data": {"created": count - 1, "updated": 1, "other": "x"}})
 
     router.add("POST", "/v2/tag-lists/{tag_list_id}/entries", handler=handler)
-    entries = [f"H{i}" for i in range(MAX_ENTRIES + 10)] + ["h0"]
-    assert client.tag_lists.add("tl-1", entries) == {"created": MAX_ENTRIES + 8, "updated": 2}
-    assert sizes == [MAX_ENTRIES, 10]
+    entries = [f"H{i}" for i in range(ENTRIES_PER_REQUEST + 10)] + ["h0"]
+    assert client.tag_lists.add("tl-1", entries) == {"created": ENTRIES_PER_REQUEST + 8, "updated": 2}
+    assert sizes == [ENTRIES_PER_REQUEST, 10]
 
 
 def test_add_with_missing_counts(client: T3Client, router: Router) -> None:
@@ -377,16 +423,16 @@ def test_remove_chunks_and_merges(client: T3Client, router: Router) -> None:
         )
 
     router.add("DELETE", "/v2/tag-lists/{tag_list_id}/entries", handler=handler)
-    handles = [f"H{i}" for i in range(MAX_ENTRIES * 2 + 3)]
+    handles = [f"H{i}" for i in range(ENTRIES_PER_REQUEST * 2 + 3)]
     result = client.tag_lists.remove("tl-1", handles)
     assert result == {
         "deleted": len(handles) - 3,
-        "handlesNotFound": ["H0", f"H{MAX_ENTRIES}", f"H{MAX_ENTRIES * 2}"],
+        "handlesNotFound": ["H0", f"H{ENTRIES_PER_REQUEST}", f"H{ENTRIES_PER_REQUEST * 2}"],
         "complete": True,
         "listId": "tl-1",
     }
     requests = router.requests("DELETE", "/v2/tag-lists/tl-1/entries")
-    assert [len(body_of(r)["handles"]) for r in requests] == [MAX_ENTRIES, MAX_ENTRIES, 3]
+    assert [len(body_of(r)["handles"]) for r in requests] == [ENTRIES_PER_REQUEST, ENTRIES_PER_REQUEST, 3]
 
 
 def test_scan_with_and_without_timestamp(client: T3Client, router: Router) -> None:
@@ -400,27 +446,29 @@ def test_scan_with_and_without_timestamp(client: T3Client, router: Router) -> No
 # --------------------------------------------------------------------------- entries / resolve
 
 
-def test_entries(client: T3Client, router: Router) -> None:
+def test_entries_reads_every_page_by_cursor(client: T3Client, router: Router) -> None:
     entries = [{"handle": f"H{i}"} for i in range(5)]
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", handler=paginated(entries, page_size=2))
+    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", handler=cursor_paginated(entries, page_size=2))
     assert client.tag_lists.entries("tl-1") == entries
-    assert router.calls[0].url.params["pageSize"] == "100"
+    assert [r.url.params.get("cursor") for r in router.calls] == [None, "2", "4"]
+    assert {r.url.params["pageSize"] for r in router.calls} == {"500"}
     assert {r.url.path for r in router.calls} == {"/v2/tag-lists/tl-1/entries"}
 
 
-def test_resolve(client: T3Client, router: Router) -> None:
-    packages = [{"id": i, "label": f"P{i}"} for i in range(5)]
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/resolve", handler=paginated(packages, page_size=2))
-    assert client.tag_lists.resolve("tl-1", progress=True) == packages
-    assert set(router.calls[0].url.params.keys()) == set()
-    assert len(router.calls) == 3
+def test_resolve_returns_objects_in_entry_order(client: T3Client, router: Router) -> None:
+    packages: list[dict[str, Any]] = [{"id": i, "label": f"P{i}"} for i in range(5)]
+    router.add("GET", RESOLVE, handler=cursor_paginated([resolved(p["label"], obj=p) for p in packages]))
+    assert client.tag_lists.resolve("tl-1") == packages
+    # No pageSize: the server's default depends on the endpoint (50 on /super routes, else 100).
+    assert dict(router.calls[0].url.params) == {}
+    assert [r.url.params.get("cursor") for r in router.calls] == [None, "2", "4"]
 
 
 def test_resolve_parameters(client: T3Client, router: Router) -> None:
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/resolve", handler=paginated([]))
-    client.tag_lists.resolve(
+    router.add("GET", RESOLVE, handler=cursor_paginated([]))
+    assert client.tag_lists.resolve(
         "tl-1", "METRC_ACTIVE_ITEMS", mask=["id", "name"], include=["entry", "metadata"]
-    )
+    ) == []
     params = router.calls[0].url.params
     assert params["t3EndpointId"] == "METRC_ACTIVE_ITEMS"
     assert params["collectionMask"] == "id,name"
@@ -429,23 +477,107 @@ def test_resolve_parameters(client: T3Client, router: Router) -> None:
     assert router.calls[1].url.params["collectionMask"] == "id"
 
 
-def test_resolve_422_raises_with_per_handle_errors(client: T3Client, router: Router) -> None:
-    errors = [
-        {"handle": "A1", "reason": "NOT_FOUND", "matchCount": 0},
-        {"handle": "A2", "reason": "AMBIGUOUS", "matchCount": 2},
-    ]
-    router.add(
-        "GET",
-        "/v2/tag-lists/{tag_list_id}/resolve",
-        status=422,
-        json={"title": "Unresolved entries", "detail": "2 handles did not resolve", "errors": errors},
-        headers={"content-type": "application/problem+json"},
-    )
+MIXED = [
+    resolved("A1", obj={"id": 1}),
+    resolved("A2", "NOT_FOUND", 0),
+    resolved("A3", obj={"id": 3}),
+    resolved("A4", "AMBIGUOUS", 2),
+    resolved("A5", "NOT_FOUND", 0),
+]
+
+
+def test_resolve_raises_once_every_page_is_read(client: T3Client, router: Router) -> None:
+    router.add("GET", RESOLVE, handler=cursor_paginated(MIXED))
     with pytest.raises(TagListResolveError) as info:
         client.tag_lists.resolve("tl-1")
-    assert info.value.errors == errors
-    assert info.value.status_code == 422
-    assert info.value.detail == "2 handles did not resolve"
+    exc = info.value
+    assert exc.errors == [
+        {"handle": "A2", "reason": "NOT_FOUND", "matchCount": 0},
+        {"handle": "A4", "reason": "AMBIGUOUS", "matchCount": 2},
+        {"handle": "A5", "reason": "NOT_FOUND", "matchCount": 0},
+    ]
+    assert exc.detail == "3 of 5 entries in tag list tl-1 didn't match exactly one object: 1 AMBIGUOUS, 2 NOT_FOUND."
+    assert str(exc) == exc.detail
+    assert exc.code == "TAG_LIST_UNRESOLVED_ENTRIES"
+    # Every page answered 200; the error keeps the last one.
+    assert len(router.calls) == 3
+    assert exc.status_code == 200
+    assert exc.response.request.url.params["cursor"] == "4"
+
+
+def test_resolve_entries_returns_every_status_without_raising(client: T3Client, router: Router) -> None:
+    router.add("GET", RESOLVE, handler=cursor_paginated(MIXED))
+    assert client.tag_lists.resolve_entries("tl-1") == MIXED
+
+
+def test_resolve_entries_parameters(client: T3Client, router: Router) -> None:
+    router.add("GET", RESOLVE, handler=cursor_paginated([]))
+    client.tag_lists.resolve_entries("tl-1", "METRC_ACTIVE_SUPERPACKAGES", mask="id", include=["labResults"])
+    params = router.calls[0].url.params
+    assert params["t3EndpointId"] == "METRC_ACTIVE_SUPERPACKAGES"
+    assert params["collectionMask"] == "id"
+    assert params.get_list("include") == ["labResults"]
+
+
+# --------------------------------------------------------------------------- cursor paging
+
+
+@pytest.mark.parametrize(("progress", "terminal", "shown"), [(True, False, True), (None, True, True), (False, True, False)])
+def test_progress_counts_pages_without_a_total(
+    client: T3Client,
+    router: Router,
+    bars: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    progress: bool | None,
+    terminal: bool,
+    shown: bool,
+) -> None:
+    monkeypatch.setattr(_console, "stderr_is_terminal", lambda: terminal)
+    router.add("GET", RESOLVE, handler=cursor_paginated([resolved(f"P{i}", obj={"id": i}) for i in range(5)]))
+    client.tag_lists.resolve("tl-1", progress=progress)
+    assert bars == [{"label": "resolving tag list", "total": None, "enabled": shown, "advanced": 3}]
+
+
+def test_one_page_shows_no_progress_bar(client: T3Client, router: Router, bars: list[dict[str, Any]]) -> None:
+    router.add("GET", RESOLVE, handler=cursor_paginated([resolved("P1", obj={"id": 1})]))
+    assert client.tag_lists.resolve("tl-1", progress=True) == [{"id": 1}]
+    assert bars == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"page": 1, "totalPages": 3, "data": [{"handle": "A1"}]},  # the page-numbered shape
+        {"data": [], "nextCursor": "x", "hasMore": "false"},
+        {"data": {}, "nextCursor": "x", "hasMore": False},
+        [{"handle": "A1"}],
+    ],
+)
+def test_a_body_that_is_not_cursor_paginated_is_a_spec_error(client: T3Client, router: Router, body: Any) -> None:
+    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", json=body)
+    with pytest.raises(SpecError, match=r"^GET /v2/tag-lists/tl-1/entries didn't return a cursor-paginated list\.$"):
+        client.tag_lists.entries("tl-1")
+
+
+@pytest.mark.parametrize("next_cursor", [None, "", 7, "same"])
+def test_has_more_without_a_new_cursor_is_a_spec_error(client: T3Client, router: Router, next_cursor: Any) -> None:
+    # "same" is accepted once, then repeated, which would loop forever.
+    body = {"data": [{"id": "tl-1"}], "hasMore": True, **({} if next_cursor is None else {"nextCursor": next_cursor})}
+    router.add("GET", "/v2/tag-lists", json=body)
+    with pytest.raises(SpecError, match=r"^GET /v2/tag-lists said hasMore but gave no new nextCursor\.$"):
+        client.tag_lists.list()
+    assert len(router.calls) == (2 if next_cursor == "same" else 1)
+
+
+def test_an_error_on_a_later_page_is_raised(client: T3Client, router: Router) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if "cursor" in request.url.params:
+            return httpx2.Response(404, json={"detail": "no such list"})
+        return httpx2.Response(200, json={"data": [{"handle": "A1"}], "nextCursor": "c1", "hasMore": True})
+
+    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", handler=handler)
+    with pytest.raises(NotFound):
+        client.tag_lists.entries("tl-1")
 
 
 # --------------------------------------------------------------------------- TagList
@@ -498,14 +630,22 @@ def test_tag_list_bound_methods(client: T3Client, router: Router) -> None:
     assert tag_list.scan(["A1"], scanned_at="2026-01-01T00:00:00Z") == {"scanned": 1}
     assert body_of(router.calls[-1]) == {"handles": ["A1"], "scannedAt": "2026-01-01T00:00:00Z"}
 
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", handler=paginated([{"handle": "A1"}]))
+    router.add("GET", "/v2/tag-lists/{tag_list_id}/entries", handler=cursor_paginated([{"handle": "A1"}]))
     assert tag_list.entries() == [{"handle": "A1"}]
 
-    router.add("GET", "/v2/tag-lists/{tag_list_id}/resolve", handler=paginated([{"id": 1}]))
+    items = [resolved("A1", obj={"id": 1}), resolved("A2", "NOT_FOUND", 0)]
+    router.add("GET", RESOLVE, handler=cursor_paginated(items[:1]))
     assert tag_list.resolve("METRC_ACTIVE_PACKAGES", mask="id", include=["entry"], progress=False) == [{"id": 1}]
     params = router.calls[-1].url.params
     assert params["t3EndpointId"] == "METRC_ACTIVE_PACKAGES"
     assert params["collectionMask"] == "id"
     assert params["include"] == "entry"
+
+    router.add("GET", RESOLVE, handler=cursor_paginated(items))
+    assert tag_list.resolve_entries("METRC_ACTIVE_ITEMS", mask="id", include=["x"], progress=False) == items
+    params = router.calls[-1].url.params
+    assert params["t3EndpointId"] == "METRC_ACTIVE_ITEMS"
+    assert params["collectionMask"] == "id"
+    assert params["include"] == "x"
 
     assert {r.url.path.split("/")[3] for r in router.calls} == {"tl-1"}
