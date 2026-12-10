@@ -79,26 +79,26 @@ def test_report_download(sandbox: t3.T3Client, license_number: str, tmp_path: Pa
     assert path.read_bytes().strip()
 
 
-def test_tag_list_round_trip(sandbox: t3.T3Client, license_number: str) -> None:
+def test_smart_list_round_trip(sandbox: t3.T3Client, license_number: str) -> None:
     packages = sandbox.collect(
         "METRC_ACTIVE_PACKAGES", license=license_number, mask=["id", "label"], progress=False
     )
     if not packages:
-        pytest.skip("no active packages to put in a tag list")
+        pytest.skip("no active packages to put in a Smart List")
     labels = [p["label"] for p in packages[:3]]
-    tag_list = sandbox.tag_lists.create(
+    smart_list = sandbox.smart_lists.create(
         "t3api-utils smoke test", license=license_number, endpoint="METRC_ACTIVE_PACKAGES", handles=labels
     )
     try:
-        resolved = tag_list.resolve()
+        resolved = smart_list.resolve()
         assert [r["label"] for r in resolved] == labels
-        entries = tag_list.resolve_entries(mask=["id", "label"])
+        entries = smart_list.resolve_entries(mask=["id", "label"])
         assert [(e["handle"], e["status"], e["object"]["label"]) for e in entries] == [
             (label, "FOUND", label) for label in labels
         ]
-        assert [e["handle"] for e in tag_list.entries()] == labels
+        assert [e["handle"] for e in smart_list.entries()] == labels
     finally:
-        tag_list.update(archived=True)
+        smart_list.update(archived=True)
 
 
 def test_sandbox_state(sandbox: t3.T3Client) -> None:

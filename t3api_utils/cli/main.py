@@ -18,10 +18,12 @@ import t3api_utils as t3
 from t3api_utils import _console
 from t3api_utils._console import console, out
 from t3api_utils._http import DEFAULT_HOST, build_client
+from t3api_utils._tag_lists import TagLists
 from t3api_utils.auth.login import run_login
 from t3api_utils.auth.states import fetch_states, requirements
 from t3api_utils.auth.store import Profile, Store
-from t3api_utils.errors import T3Error, TagListResolveError
+from t3api_utils.errors import SmartListResolveError, T3Error
+from t3api_utils.smart_lists import SmartLists
 from t3api_utils.spec.loader import SpecMode, load_spec
 from t3api_utils.spec.registry import KINDS, Registry
 
@@ -30,7 +32,7 @@ R = TypeVar("R")
 
 app = typer.Typer(
     name="t3api",
-    help="T3 API tools: log in, manage secret keys, pull collections, download reports, build tag lists.",
+    help="T3 API tools: log in, manage secret keys, pull collections, download reports, build Smart Lists.",
     no_args_is_help=True,
     add_completion=False,
     pretty_exceptions_enable=False,
@@ -38,12 +40,14 @@ app = typer.Typer(
 profiles_app = typer.Typer(help="Manage saved profiles.", no_args_is_help=True)
 keys_app = typer.Typer(help="Manage secret keys.", no_args_is_help=True)
 license_app = typer.Typer(help="Show or set the profile's default license.")
-tag_lists_app = typer.Typer(help="Create and resolve tag lists.", no_args_is_help=True)
+smart_lists_app = typer.Typer(help="Create and resolve Smart Lists.", no_args_is_help=True)
+tag_lists_app = typer.Typer(help="Deprecated: use `t3api smart-lists`.", no_args_is_help=True)
 spec_app = typer.Typer(help="The OpenAPI spec copy in use.", no_args_is_help=True)
 app.add_typer(profiles_app, name="profiles")
 app.add_typer(keys_app, name="keys")
 app.add_typer(license_app, name="license")
-app.add_typer(tag_lists_app, name="tag-lists")
+app.add_typer(smart_lists_app, name="smart-lists")
+app.add_typer(tag_lists_app, name="tag-lists", hidden=True)
 app.add_typer(spec_app, name="spec")
 
 ProfileOpt = Annotated[
@@ -67,7 +71,7 @@ def handle_errors(fn: Callable[P, R]) -> Callable[P, R]:
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         try:
             return fn(*args, **kwargs)
-        except TagListResolveError as exc:
+        except SmartListResolveError as exc:
             _show_resolve_errors(exc)
             raise typer.Exit(1) from exc
         except (T3Error, ValueError, KeyError, FileNotFoundError, ImportError) as exc:
@@ -161,7 +165,7 @@ def _require_profile(store: Store, profile: str | None) -> Profile:
     return saved
 
 
-def _show_resolve_errors(exc: TagListResolveError) -> None:
+def _show_resolve_errors(exc: SmartListResolveError) -> None:
     _console.error(exc.detail or str(exc))
     table = _console.table("Handles that didn't resolve")
     table.add_column("Handle", style="bright_white")
@@ -525,20 +529,24 @@ def report(
     columns: Annotated[str | None, typer.Option("--columns", help="Comma-separated columns.")] = None,
     filter: Annotated[list[str] | None, typer.Option("--filter", "-f", help="field__op:value. Repeatable.")] = None,
     sort: Annotated[str | None, typer.Option("--sort")] = None,
-    tag_list: Annotated[
-        str | None, typer.Option("--tag-list", help="Tag list ID: one row per entry, in list order.")
+    smart_list: Annotated[
+        str | None, typer.Option("--smart-list", help="Smart List ID: one row per entry, in list order.")
     ] = None,
     url: Annotated[bool, typer.Option("--url", help="Print a URL with the secret key instead.")] = False,
     profile: ProfileOpt = None,
+    tag_list: Annotated[
+        str | None, typer.Option("--tag-list", hidden=True, help="Deprecated: use --smart-list.")
+    ] = None,
 ) -> None:
     """Download a server-side report, or print its secret-key URL with --url."""
+    by_list = _report_list_args(smart_list, tag_list)
     with _connect(profile) as client:
         licenses = list(license) if license else None
         if url:
             out.print(
                 client.report_url(
                     endpoint, licenses=licenses, format=format or "csv", columns=columns, filter=filter, sort=sort,
-                    tag_list=tag_list,
+                    **by_list,
                 ),
                 soft_wrap=True,
                 markup=False,
@@ -548,7 +556,7 @@ def report(
         if format == "googleSheets":
             sheet = client.report(
                 endpoint, licenses=licenses, format=format, columns=columns, filter=filter, sort=sort,
-                tag_list=tag_list,
+                **by_list,
             )  # fmt: skip
             out.print(str(sheet), soft_wrap=True, markup=False)
             return
@@ -556,9 +564,22 @@ def report(
         target = output or Path(f"{endpoint.strip('/').replace('/', '_')}__{datetime.now():%Y-%m-%dT%H-%M-%S}.{fmt}")
         path = client.report(
             endpoint, licenses=licenses, format=fmt, to=target, columns=columns, filter=filter, sort=sort,
-            tag_list=tag_list,
+            **by_list,
         )  # fmt: skip
     _console.success(f"Saved the report to {path}")
+
+
+def _report_list_args(smart_list: str | None, tag_list: str | None) -> dict[str, Any]:
+    """``report()`` arguments for --smart-list, or for the deprecated --tag-list.
+
+    --tag-list still sends ``tagListId``, as it did in 2.2.
+    """
+    if smart_list and tag_list:
+        raise ValueError("Pass --smart-list or --tag-list, not both.")
+    if tag_list:
+        _console.warning("--tag-list is deprecated: use --smart-list.")
+        return {"params": {"tagListId": tag_list}}
+    return {"smart_list": smart_list}
 
 
 @app.command("inspect")
@@ -568,67 +589,145 @@ def inspect_file(path: Annotated[Path, typer.Argument(help="A JSON, JSONL or CSV
     t3.inspect(t3.read_rows(path), title=path.name)
 
 
-# --------------------------------------------------------------------------- tag lists
+# --------------------------------------------------------------------------- Smart Lists
+
+ListLicenseOpt = Annotated[str | None, typer.Option("--license", "-l")]
+ListFileArg = Annotated[Path, typer.Argument(help="CSV or TSV file.")]
+ListColumnOpt = Annotated[str, typer.Option("--column", "-c", help="Column holding the handles.")]
+ListNameOpt = Annotated[str | None, typer.Option("--name", help="List name. Defaults to the file name.")]
+ListDefaultEndpointOpt = Annotated[
+    str | None, typer.Option("--endpoint", "-e", help="Default endpoint ID to resolve against.")
+]
+ListSharedOpt = Annotated[bool, typer.Option("--shared", help="Visible to everyone with access to the license.")]
+ListIdArg = Annotated[str, typer.Argument(help="Smart List ID.")]
+ListEndpointOpt = Annotated[str | None, typer.Option("--endpoint", "-e", help="Endpoint ID to resolve against.")]
+
+
+def _lists(client: t3.T3Client, *, legacy: bool) -> SmartLists:
+    """``client.smart_lists``, or with ``legacy`` the 2.2 ``/v2/tag-lists`` routes, without a Python warning."""
+    return TagLists(client) if legacy else client.smart_lists
+
+
+def _warn_tag_lists(command: str) -> None:
+    _console.warning(f"`t3api tag-lists {command}` is deprecated: use `t3api smart-lists {command}`.")
+
+
+def _list_lists(license: str | None, profile: str | None, *, legacy: bool) -> None:
+    with _connect(profile) as client:
+        lists = _lists(client, legacy=legacy).list(license=license)
+    table = _console.table("Smart Lists")
+    table.add_column("ID", style="bright_white")
+    for column in ("Name", "License", "Endpoint", "Entries", "Scanned"):
+        table.add_column(column, style="cyan")
+    for sl in lists:
+        table.add_row(
+            str(sl.get("id", "")),
+            str(sl.get("name", "")),
+            str(sl.get("licenseNumber", "")),
+            str(sl.get("t3EndpointId") or ""),
+            str(sl.get("entryCount", "")),
+            str(sl.get("scannedCount", "")),
+        )
+    out.print(table)
+
+
+def _create_list(
+    file: Path,
+    column: str,
+    name: str | None,
+    endpoint: str | None,
+    license: str | None,
+    shared: bool,
+    profile: str | None,
+    *,
+    legacy: bool,
+) -> None:
+    with _connect(profile, license) as client:
+        sl = _lists(client, legacy=legacy).from_csv(
+            file, column, name=name, license=license, endpoint=endpoint, visibility="LICENSE" if shared else "USER"
+        )
+    _console.success(f"Created Smart List {sl.name!r} with {sl.data.get('entryCount', '?')} entries.")
+    out.print(sl.id, markup=False)
+
+
+def _resolve_list(
+    list_id: str, endpoint: str | None, output: Path | None, profile: str | None, *, legacy: bool
+) -> None:
+    with _connect(profile) as client:
+        rows = _lists(client, legacy=legacy).resolve(list_id, endpoint)
+    path = _write_rows(rows, output)
+    _console.success(f"Resolved {len(rows):,} objects to {path}")
+
+
+@smart_lists_app.command("list")
+@handle_errors
+def smart_lists_list(license: ListLicenseOpt = None, profile: ProfileOpt = None) -> None:
+    """List your Smart Lists."""
+    _list_lists(license, profile, legacy=False)
+
+
+@smart_lists_app.command("create")
+@handle_errors
+def smart_lists_create(
+    file: ListFileArg,
+    column: ListColumnOpt,
+    name: ListNameOpt = None,
+    endpoint: ListDefaultEndpointOpt = None,
+    license: ListLicenseOpt = None,
+    shared: ListSharedOpt = False,
+    profile: ProfileOpt = None,
+) -> None:
+    """Create a Smart List from one column of a CSV file."""
+    _create_list(file, column, name, endpoint, license, shared, profile, legacy=False)
+
+
+@smart_lists_app.command("resolve")
+@handle_errors
+def smart_lists_resolve(
+    list_id: ListIdArg,
+    endpoint: ListEndpointOpt = None,
+    output: OutputOpt = None,
+    profile: ProfileOpt = None,
+) -> None:
+    """Resolve a Smart List to its objects and save them."""
+    _resolve_list(list_id, endpoint, output, profile, legacy=False)
 
 
 @tag_lists_app.command("list")
 @handle_errors
-def tag_lists_list(
-    license: Annotated[str | None, typer.Option("--license", "-l")] = None,
-    profile: ProfileOpt = None,
-) -> None:
-    """List your tag lists."""
-    with _connect(profile) as client:
-        lists = client.tag_lists.list(license=license)
-    table = _console.table("Tag lists")
-    table.add_column("ID", style="bright_white")
-    for column in ("Name", "License", "Endpoint", "Entries", "Scanned"):
-        table.add_column(column, style="cyan")
-    for tl in lists:
-        table.add_row(
-            str(tl.get("id", "")),
-            str(tl.get("name", "")),
-            str(tl.get("licenseNumber", "")),
-            str(tl.get("t3EndpointId") or ""),
-            str(tl.get("entryCount", "")),
-            str(tl.get("scannedCount", "")),
-        )
-    out.print(table)
+def tag_lists_list(license: ListLicenseOpt = None, profile: ProfileOpt = None) -> None:
+    """Deprecated: use `t3api smart-lists list`."""
+    _warn_tag_lists("list")
+    _list_lists(license, profile, legacy=True)
 
 
 @tag_lists_app.command("create")
 @handle_errors
 def tag_lists_create(
-    file: Annotated[Path, typer.Argument(help="CSV or TSV file.")],
-    column: Annotated[str, typer.Option("--column", "-c", help="Column holding the handles.")],
-    name: Annotated[str | None, typer.Option("--name", help="List name. Defaults to the file name.")] = None,
-    endpoint: Annotated[str | None, typer.Option("--endpoint", "-e", help="Default endpoint ID to resolve against.")] = None,
-    license: Annotated[str | None, typer.Option("--license", "-l")] = None,
-    shared: Annotated[bool, typer.Option("--shared", help="Visible to everyone with access to the license.")] = False,
+    file: ListFileArg,
+    column: ListColumnOpt,
+    name: ListNameOpt = None,
+    endpoint: ListDefaultEndpointOpt = None,
+    license: ListLicenseOpt = None,
+    shared: ListSharedOpt = False,
     profile: ProfileOpt = None,
 ) -> None:
-    """Create a tag list from one column of a CSV file."""
-    with _connect(profile, license) as client:
-        tl = client.tag_lists.from_csv(
-            file, column, name=name, license=license, endpoint=endpoint, visibility="LICENSE" if shared else "USER"
-        )
-    _console.success(f"Created tag list {tl.name!r} with {tl.data.get('entryCount', '?')} entries.")
-    out.print(tl.id, markup=False)
+    """Deprecated: use `t3api smart-lists create`."""
+    _warn_tag_lists("create")
+    _create_list(file, column, name, endpoint, license, shared, profile, legacy=True)
 
 
 @tag_lists_app.command("resolve")
 @handle_errors
 def tag_lists_resolve(
-    list_id: Annotated[str, typer.Argument(help="Tag list ID.")],
-    endpoint: Annotated[str | None, typer.Option("--endpoint", "-e", help="Endpoint ID to resolve against.")] = None,
+    list_id: ListIdArg,
+    endpoint: ListEndpointOpt = None,
     output: OutputOpt = None,
     profile: ProfileOpt = None,
 ) -> None:
-    """Resolve a tag list to its objects and save them."""
-    with _connect(profile) as client:
-        rows = client.tag_lists.resolve(list_id, endpoint)
-    path = _write_rows(rows, output)
-    _console.success(f"Resolved {len(rows):,} objects to {path}")
+    """Deprecated: use `t3api smart-lists resolve`."""
+    _warn_tag_lists("resolve")
+    _resolve_list(list_id, endpoint, output, profile, legacy=True)
 
 
 # --------------------------------------------------------------------------- spec

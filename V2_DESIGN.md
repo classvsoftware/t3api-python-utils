@@ -8,7 +8,7 @@ Written 2026-11-23 and implemented on the `2_0` branch the same day. Spec figure
 
 - secret-key auth and credential management
 - loading whole collections
-- server-side reports and tag lists
+- server-side reports and Smart Lists
 - the inspector
 
 It drops the HTTP wrappers, the sync/async duplication and DuckDB. What the library knows about endpoints comes from the T3 OpenAPI spec at runtime, so new endpoints work without a library release.
@@ -43,7 +43,7 @@ It drops the HTTP wrappers, the sync/async duplication and DuckDB. What the libr
 | If the user declines a secret key | Save only the JWT. When it expires, prompt again and offer a secret key again. The Metrc password is never stored. |
 | Data | Plain dicts, exactly as the API returns them. |
 | Writes | Dry run unless `submit=True`, matching the server. Routes with no dry run reject `submit`. |
-| Reports and tag lists | The server endpoints become first-class features. A small local CSV filter and CSV/JSON export stay. |
+| Reports and Smart Lists | The server endpoints become first-class features. A small local CSV filter and CSV/JSON export stay. |
 | Report URLs | `client.report_url()` builds a report URL with the secret key in `?secretKey=`, for spreadsheets that pull a URL, and warns that the URL is a credential. Every other request sends the key in the header. |
 | Interactive | A `t3api` CLI plus the Textual inspector (optional `[tui]` extra). The numbered menu is removed. |
 | DuckDB and pyarrow | Removed entirely, because of Windows compatibility problems. |
@@ -76,7 +76,8 @@ t3api_utils/
     states.py          GET /v2/states lookup (requiresOtp, requiresEmail)
   writes.py            WriteResult, BulkResult, bulk helper
   reports.py           report() and report_url()
-  tag_lists.py         TagLists namespace and TagList object
+  smart_lists.py       SmartLists namespace and SmartList object
+  tag_lists.py         deprecated 2.2 names for Smart Lists, which warn
   local.py             filter_rows(), to_csv(), to_json()
   pickers.py           pick_license(), pick_endpoint(), pick_file() as Rich tables
   tui/inspector.py     Textual app, imported lazily
@@ -118,11 +119,11 @@ client.post("/v2/items/discontinue", license=lic, json={"id": 12345})
 client.post("/v2/items/discontinue", license=lic, json={"id": 12345}, submit=True)
 result = client.bulk("/v2/items/discontinue", rows=[{"id": i["id"]} for i in items], license=lic)
 
-# Server-side reports and tag lists
+# Server-side reports and Smart Lists
 client.report("ITEMS_REPORT", licenses=[lic], format="xlsx", to="items.xlsx")
-tl = client.tag_lists.from_csv("labels.csv", column="label", license=lic,
-                               endpoint="METRC_ACTIVE_PACKAGES", name="Room A")
-packages = tl.resolve()
+sl = client.smart_lists.from_csv("labels.csv", column="label", license=lic,
+                                 endpoint="METRC_ACTIVE_PACKAGES", name="Room A")
+packages = sl.resolve()
 
 # Local helpers
 subset = t3.filter_rows(items, match="input.csv", on_unmatched="warn")
@@ -146,12 +147,12 @@ client.http.get("/v2/anything-new", params={"licenseNumber": lic}).json()
 | `iter_rows(endpoint, ...)` | Same parameters; yields rows one page at a time for large collections. |
 | `bulk(endpoint, rows, *, license, submit, confirm, on_error, log_to)` | Validate-then-submit for many writes (section 9). |
 | `report(endpoint, *, licenses, format, to, columns, filter, sort, row_limit, delivery, email)` | Downloads a server report (section 10). |
-| `tag_lists`, `secret_keys`, `spec` | Namespaces (sections 10, 6 and 5). |
+| `smart_lists`, `secret_keys`, `spec` | Namespaces (sections 10, 6 and 5). |
 | `whoami()`, `licenses()`, `states()` | Small helpers. |
 | `pick_license()`, `pick_endpoint(kind=)` | Interactive pickers (section 11). |
 | `http` | The underlying `httpx2.Client`. |
 
-`license` can be left out when the profile has a default license. The default is applied only to endpoints whose `licenseNumber` parameter is required, so an optional license filter (for example on `/v2/tag-lists`) isn't narrowed by surprise. A license passed in code always wins. `collect` and `iter_rows` also accept a list of licenses and run one per license in turn. Every row already carries its `licenseNumber`.
+`license` can be left out when the profile has a default license. The default is applied only to endpoints whose `licenseNumber` parameter is required, so an optional license filter (for example on `/v2/saved-reports`) isn't narrowed by surprise. A license passed in code always wins. `collect` and `iter_rows` also accept a list of licenses and run one per license in turn. Every row already carries its `licenseNumber`.
 
 ## 5. Spec registry
 
@@ -189,7 +190,7 @@ That's 656 operations in total. The counts will change; the rules don't depend o
 ### Lookup
 
 - **One ID can name several operations.** For example, `METRC_ACTIVE_ITEMS` is both `/v2/items` and `/v2/items/{object_id}`. The method called picks between them: `collect` takes the collection, `get(..., object_id=...)` takes the object route, and `report` takes the report.
-- **Paths:** any path in the spec works directly. Path parameters such as `{tag_list_id}` are passed as keyword arguments.
+- **Paths:** any path in the spec works directly. Path parameters such as `{public_id}` are passed as keyword arguments.
 - **Unknown endpoints:** an ID or path that isn't in the spec raises `UnknownEndpoint`, listing close matches. Routes missing from the published spec can be reached only through `client.http`.
 - **Discovery:** use `client.spec.find("harvest")`, `client.spec.endpoint("METRC_ACTIVE_ITEMS")` or `client.spec.list(kind="report")`. Each `Endpoint` has `id`, `method`, `path`, `kind`, `tags`, `summary` and `params`.
 
@@ -344,7 +345,7 @@ T3Error
     ├── AuthError        401, 403
     ├── NotFound         404
     ├── ValidationError  400, 422
-    │   └── TagListResolveError
+    │   └── SmartListResolveError
     ├── RateLimited      429 after retries
     └── ServerError      5xx
 ```
@@ -388,7 +389,7 @@ The route's kind in the spec decides how a write behaves.
 | Route kind | `submit` left out | `submit=True` |
 |---|---|---|
 | metrc_write (85 routes) | Dry run. The server validates and nothing reaches Metrc. Returns `dry_run=True`. | Sent to Metrc. |
-| immediate_write (28 routes: auth, tag lists, label layouts, saved reports, support tickets) | Takes effect immediately. | Raises `ValueError`: the route has no dry run. |
+| immediate_write (28 routes: auth, Smart Lists, label layouts, saved reports, support tickets) | Takes effect immediately. | Raises `ValueError`: the route has no dry run. |
 
 - **Return value:** write methods return `WriteResult(dry_run, message, data, response)`. The server's `message` is `"Dry run"` or `"Success"`.
 - **Dry-run notice:** a dry run logs at INFO, "dry run: pass submit=True to send to Metrc".
@@ -413,7 +414,7 @@ Notes:
 - **Immediate routes** have no validation pass, so `bulk` requires `confirm=True` there and says why.
 - **Batching:** 2.0.0 sends one request per row. Many create endpoints accept an array of rows; batching them is a later option.
 
-## 10. Reports, tag lists, local data
+## 10. Reports, Smart Lists, local data
 
 ### Reports
 
@@ -436,36 +437,37 @@ client.report("ITEMS_REPORT", licenses=["LIC-1", "LIC-2"], format="xlsx",
     - Every call warns that anyone with the URL can use the key. Deleting the key (`t3api keys revoke`) is the only way to cut off a leaked URL; rotating keeps the same key value.
 - **Saved reports and schedules** (`/v2/saved-reports`) are reachable through `client.request`. There's no dedicated helper in 2.0.0.
 
-### Tag lists
+### Smart Lists
 
-`client.tag_lists` wraps `/v2/tag-lists`:
+`client.smart_lists` wraps `/v2/smart-lists`:
 
 | Method | Endpoint |
 |---|---|
-| `list()`, `get(id)` | `GET /v2/tag-lists`, `GET /v2/tag-lists/{id}` |
-| `create(name, license, endpoint=None, visibility="USER", handles=None)` | `POST /v2/tag-lists` |
+| `list()`, `get(id)` | `GET /v2/smart-lists`, `GET /v2/smart-lists/{id}` |
+| `create(name, license, endpoint=None, visibility="USER", handles=None)` | `POST /v2/smart-lists` |
 | `from_csv(path, column, ...)`, `from_rows(rows, field, ...)` | create, then add |
-| `add(id, handles_or_entries)`, `remove(id, handles)` | `POST` / `DELETE /v2/tag-lists/{id}/entries`, split into chunks of 5,000 |
-| `entries(id)` | `GET /v2/tag-lists/{id}/entries` |
-| `scan(id, handles)` | `POST /v2/tag-lists/{id}/scan` |
-| `resolve(id, endpoint=None)`, `resolve_entries(id, endpoint=None)` | `GET /v2/tag-lists/{id}/resolve` |
+| `add(id, handles_or_entries)`, `remove(id, handles)` | `POST` / `DELETE /v2/smart-lists/{id}/entries`, split into chunks of 5,000 |
+| `entries(id)` | `GET /v2/smart-lists/{id}/entries` |
+| `scan(id, handles)` | `POST /v2/smart-lists/{id}/scan` |
+| `resolve(id, endpoint=None)`, `resolve_entries(id, endpoint=None)` | `GET /v2/smart-lists/{id}/resolve` |
 
-`create`, `get` and `from_*` return a `TagList` with the same methods bound to its ID, so `tl.resolve()` works.
+`create`, `get` and `from_*` return a `SmartList` with the same methods bound to its ID, so `sl.resolve()` works.
 
 `list()`, `entries()` and resolve page by cursor (`pageSize`, `cursor`; each response has `data`, `nextCursor` and `hasMore`), so their pages are read one after another, not on the thread pool.
 
 How resolve behaves:
 
 - **Per-entry status:** every page answers 200, and each entry comes back with `status` (`FOUND`, `NOT_FOUND` or `AMBIGUOUS`), `matchCount` and `object` (null unless `FOUND`). `resolve_entries()` returns those items as they are.
-- **All or nothing:** `resolve()` reads every page, then raises `TagListResolveError` if any entry isn't `FOUND`, with `errors` of `handle`, `reason` and `matchCount` (the shape of the report's 422), so a script can fix its CSV. Otherwise it returns the objects.
+- **All or nothing:** `resolve()` reads every page, then raises `SmartListResolveError` if any entry isn't `FOUND`, with `errors` of `handle`, `reason` and `matchCount` (the shape of the report's 422), so a script can fix its CSV. Otherwise it returns the objects.
 - **Matching:** the server matches on one field per collection: `label` for packages, plants and tags; `packageLabel` for transferred packages; `name` for items, harvests, plant batches and strains; `manifestNumber` for transfers. The client doesn't hardcode any of this.
 - **Size:** a list has no entry limit. Each write request carries at most 5,000 entries, so the helpers send larger batches in chunks.
-- **Reports:** `report(..., tag_list=id)` sends `tagListId`, for one report row per entry in list order. Unresolved entries are a 422 `TAG_LIST_UNRESOLVED_ENTRIES`, raised as `TagListResolveError`.
+- **Reports:** `report(..., smart_list=id)` sends `smartListId`, for one report row per entry in list order. Unresolved entries are a 422 `SMART_LIST_UNRESOLVED_ENTRIES`, raised as `SmartListResolveError`.
 - **COA extraction** (`.../coa-extraction`) is reachable through `client.request`. A dedicated helper can come later.
+- **The 2.2 names** (`client.tag_lists`, `TagList`, `TagListResolveError`, `tag_list=`, the `t3api_utils.tag_lists` module, `t3api tag-lists` and `report --tag-list`) are deprecated aliases. Each warns, then behaves exactly as in 2.2, including the `TAG_LIST_UNRESOLVED_ENTRIES` code. `TagList` and `TagListResolveError` are the same classes as the new names.
 
 ### Local filter
 
-For matching that tag lists can't do, use `t3.filter_rows(rows, match, *, columns=None, on_unmatched="warn")`:
+For matching that Smart Lists can't do, use `t3.filter_rows(rows, match, *, columns=None, on_unmatched="warn")`:
 
 - **`match`** is a CSV or TSV path, or a list of dicts.
 - **Columns** default to the CSV header. Every column must exist in the rows; dotted paths such as `item.name` are allowed.
@@ -497,7 +499,7 @@ The `t3api` command (Typer):
 | `t3api endpoints [QUERY] [--kind K]` | Search the spec |
 | `t3api pull ENDPOINT [-l LIC]... [--filter F]... [--sort S] [--mask M] [-o FILE] [--inspect]` | Load a collection to CSV or JSON (chosen by file extension), or open it in the inspector |
 | `t3api report ENDPOINT [-l LIC]... [--format F] [-o FILE] [--url]` | Download a server report, or print its secret-key URL with `--url` |
-| `t3api tag-lists list` / `create FILE --column C` / `resolve ID [-o FILE]` | Common tag-list tasks |
+| `t3api smart-lists list` / `create FILE --column C` / `resolve ID [-o FILE]` | Common Smart List tasks |
 | `t3api inspect FILE` | Open a JSON or CSV file in the inspector |
 | `t3api spec info` / `spec refresh` | Show the spec copy in use, or force a refresh |
 
@@ -530,7 +532,7 @@ Interactive helpers for scripts:
 - **Keyring tests** use an in-memory keyring backend.
 - **Sandbox smoke suite** (`pytest -m sandbox`), skipped unless `T3_SMOKE_SECRET_KEY` is set:
   - The key is exchanged for a sandbox JWT through `POST /v2/auth/sandbox`, so writes hit the Metrc sandbox.
-  - It covers `whoami`, a small `collect`, a dry-run write, a report download and a tag-list create/resolve.
+  - It covers `whoami`, a small `collect`, a dry-run write, a report download and a Smart List create/resolve.
   - Run it before each release.
 - **mypy** runs in strict mode on `t3api_utils` and the tests.
 
@@ -555,7 +557,7 @@ GitHub Actions runs `uv sync`, then mypy and pytest. The matrix is Ubuntu, macOS
 | `pick_license`, `pick_file` | `client.pick_license()`, `t3.pick_file()` |
 | `interactive_collection_handler`, `main/handlers.py` | `t3api pull`, `t3.inspect()` |
 | `inspect_collection` | `t3.inspect()` (needs `[tui]`) |
-| `match_collection_from_csv` | `client.tag_lists`, `t3.filter_rows()` |
+| `match_collection_from_csv` | `client.smart_lists`, `t3.filter_rows()` |
 | `save_collection_to_*`, `save_dicts_to_*` | `t3.to_csv()`, `t3.to_json()` |
 | `db/` (DuckDB tables, schema export) | Removed |
 | `style/`, `logging.setup_logging()` | Internal, or gone |

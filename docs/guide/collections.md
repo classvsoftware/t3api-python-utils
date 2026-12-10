@@ -96,7 +96,7 @@ moments. If rows are added or removed mid-load, a row can shift from one page
 to the next and be read twice. `collect()` drops any row whose `id` it has
 already seen and logs how many it dropped. A row that shifts the other way,
 into a page that was already read, can't be recovered. If you need an exact
-snapshot, load at a quiet time or use a [report](reports-and-tag-lists.md#reports).
+snapshot, load at a quiet time or use a [report](reports-and-smart-lists.md#reports).
 
 ## Several licenses
 

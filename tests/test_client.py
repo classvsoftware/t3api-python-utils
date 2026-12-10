@@ -99,12 +99,12 @@ def test_secret_key_property(router: Router) -> None:
         assert c.secret_key is None
 
 
-def test_secret_keys_and_tag_lists_namespaces(client: T3Client) -> None:
+def test_secret_keys_and_smart_lists_namespaces(client: T3Client) -> None:
     from t3api_utils.auth.secret_keys import SecretKeys
-    from t3api_utils.tag_lists import TagLists
+    from t3api_utils.smart_lists import SmartLists
 
     assert isinstance(client.secret_keys, SecretKeys)
-    assert isinstance(client.tag_lists, TagLists)
+    assert type(client.smart_lists) is SmartLists
 
 
 # --------------------------------------------------------------------------- spec

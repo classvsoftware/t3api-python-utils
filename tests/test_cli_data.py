@@ -1,4 +1,4 @@
-"""`t3api endpoints/pull/report/inspect/tag-lists/spec`."""
+"""`t3api endpoints/pull/report/inspect/smart-lists/tag-lists/spec`."""
 
 from __future__ import annotations
 
@@ -380,19 +380,53 @@ def test_report_without_a_license(api: Router) -> None:
     assert "Pass licenses=[...]" in result.stderr
 
 
-@pytest.mark.parametrize("extra", [["-o", "room-a.csv"], ["--url"], ["--format", "googleSheets"]])
-def test_report_with_a_tag_list(api: Router, extra: list[str]) -> None:
+REPORT_OUTPUTS = [["-o", "room-a.csv"], ["--url"], ["--format", "googleSheets"]]
+
+
+@pytest.mark.parametrize("extra", REPORT_OUTPUTS)
+def test_report_with_a_smart_list(api: Router, extra: list[str]) -> None:
+    api.add("GET", "/v2/items/report", content=b"a,b\n", headers={"content-type": "text/csv"})
+    save_profile("default")
+    result = invoke("report", "ITEMS_REPORT", "-l", "LIC-1", "--smart-list", "sl9", *extra)
+    assert result.exit_code == 0, result.output
+    assert "deprecated" not in result.stderr
+    if "--url" in extra:
+        assert "smartListId=sl9" in result.stdout
+    else:
+        assert api.requests("GET", "/v2/items/report")[0].url.params["smartListId"] == "sl9"
+
+
+@pytest.mark.parametrize("extra", REPORT_OUTPUTS)
+def test_report_with_the_deprecated_tag_list_flag_still_sends_tag_list_id(api: Router, extra: list[str]) -> None:
     api.add("GET", "/v2/items/report", content=b"a,b\n", headers={"content-type": "text/csv"})
     save_profile("default")
     result = invoke("report", "ITEMS_REPORT", "-l", "LIC-1", "--tag-list", "tl9", *extra)
     assert result.exit_code == 0, result.output
+    assert "⚠ --tag-list is deprecated: use --smart-list." in result.stderr
     if "--url" in extra:
         assert "tagListId=tl9" in result.stdout
+        assert "smartListId" not in result.stdout
     else:
-        assert api.requests("GET", "/v2/items/report")[0].url.params["tagListId"] == "tl9"
+        params = api.requests("GET", "/v2/items/report")[0].url.params
+        assert params["tagListId"] == "tl9"
+        assert "smartListId" not in params
 
 
-def test_report_with_unresolved_tag_list_entries_shows_the_handles(api: Router) -> None:
+def test_report_with_both_list_flags_is_refused(api: Router) -> None:
+    save_profile("default")
+    result = invoke("report", "ITEMS_REPORT", "-l", "LIC-1", "--smart-list", "sl9", "--tag-list", "tl9")
+    assert result.exit_code == 1
+    assert "✗ Pass --smart-list or --tag-list, not both." in result.stderr
+    assert api.calls == []
+
+
+def test_report_help_hides_the_deprecated_tag_list_flag() -> None:
+    result = invoke("report", "--help")
+    assert "--smart-list" in result.stdout
+    assert "--tag-list" not in result.stdout
+
+
+def test_report_with_unresolved_smart_list_entries_shows_the_handles(api: Router) -> None:
     errors: list[Any] = [
         {"handle": "TAG-A", "reason": "NOT_FOUND", "matchCount": 0},
         {"handle": "TAG-B", "reason": "AMBIGUOUS", "matchCount": 2},
@@ -403,10 +437,10 @@ def test_report_with_unresolved_tag_list_entries_shows_the_handles(api: Router) 
         "GET",
         "/v2/items/report",
         status=422,
-        json={"detail": "59 of 60 entries did not resolve", "code": "TAG_LIST_UNRESOLVED_ENTRIES", "errors": errors},
+        json={"detail": "59 of 60 entries did not resolve", "code": "SMART_LIST_UNRESOLVED_ENTRIES", "errors": errors},
     )
     save_profile("default")
-    result = invoke("report", "ITEMS_REPORT", "-l", "LIC-1", "--tag-list", "tl9", "-o", "room-a.csv")
+    result = invoke("report", "ITEMS_REPORT", "-l", "LIC-1", "--smart-list", "sl9", "-o", "room-a.csv")
     assert result.exit_code == 1
     err = result.stderr
     assert "✗ 59 of 60 entries did not resolve" in err
@@ -467,30 +501,30 @@ def test_inspect_without_textual_names_the_extra() -> None:
     assert f"✗ {t3.TUI_HINT}" in result.stderr
 
 
-# --------------------------------------------------------------------------- tag lists
+# --------------------------------------------------------------------------- Smart Lists
 
 
-def test_tag_lists_list(api: Router) -> None:
+def test_smart_lists_list(api: Router) -> None:
     lists: list[dict[str, Any]] = [
-        {"id": "tl1", "name": "Room [A]", "licenseNumber": "LIC-1", "t3EndpointId": None, "entryCount": 3, "scannedCount": 1},
-        {"id": "tl2", "name": "Vault", "licenseNumber": "LIC-1", "t3EndpointId": "METRC_ACTIVE_PACKAGES"},
+        {"id": "sl1", "name": "Room [A]", "licenseNumber": "LIC-1", "t3EndpointId": None, "entryCount": 3, "scannedCount": 1},
+        {"id": "sl2", "name": "Vault", "licenseNumber": "LIC-1", "t3EndpointId": "METRC_ACTIVE_PACKAGES"},
     ]
-    api.add("GET", "/v2/tag-lists", handler=cursor_paginated(lists, page_size=100))
+    api.add("GET", "/v2/smart-lists", handler=cursor_paginated(lists, page_size=100))
     save_profile("default")
-    result = invoke("tag-lists", "list", "-l", "LIC-1")
+    result = invoke("smart-lists", "list", "-l", "LIC-1")
     assert result.exit_code == 0, result.output
     assert "Room [A]" in result.stdout
     assert "METRC_ACTIVE_PACKAGES" in result.stdout
-    [request] = api.requests("GET", "/v2/tag-lists")
+    [request] = api.requests("GET", "/v2/smart-lists")
     assert request.url.params["licenseNumber"] == "LIC-1"
 
 
-def test_tag_lists_list_without_license_filter(api: Router) -> None:
-    api.add("GET", "/v2/tag-lists", handler=cursor_paginated([], page_size=100))
+def test_smart_lists_list_without_license_filter(api: Router) -> None:
+    api.add("GET", "/v2/smart-lists", handler=cursor_paginated([], page_size=100))
     save_profile("default")
-    result = invoke("tag-lists", "list")
+    result = invoke("smart-lists", "list")
     assert result.exit_code == 0
-    assert "licenseNumber" not in api.requests("GET", "/v2/tag-lists")[0].url.params
+    assert "licenseNumber" not in api.requests("GET", "/v2/smart-lists")[0].url.params
 
 
 def _labels_csv() -> Path:
@@ -499,15 +533,15 @@ def _labels_csv() -> Path:
     return path
 
 
-def test_tag_lists_create_from_a_csv_column(api: Router) -> None:
-    api.add("POST", "/v2/tag-lists", json={"data": {"id": "tl9", "name": "labels", "entryCount": 2}})
+def test_smart_lists_create_from_a_csv_column(api: Router) -> None:
+    api.add("POST", "/v2/smart-lists", json={"data": {"id": "sl9", "name": "labels", "entryCount": 2}})
     save_profile("default")
     _labels_csv()
-    result = invoke("tag-lists", "create", "labels.csv", "--column", "label", "-l", "LIC-1")
+    result = invoke("smart-lists", "create", "labels.csv", "--column", "label", "-l", "LIC-1")
     assert result.exit_code == 0, result.output
-    assert result.stdout == "tl9\n"
-    assert "Created tag list 'labels' with 2 entries." in result.stderr
-    [request] = api.requests("POST", "/v2/tag-lists")
+    assert result.stdout == "sl9\n"
+    assert "Created Smart List 'labels' with 2 entries." in result.stderr
+    [request] = api.requests("POST", "/v2/smart-lists")
     assert json.loads(request.content) == {
         "name": "labels",
         "licenseNumber": "LIC-1",
@@ -516,34 +550,34 @@ def test_tag_lists_create_from_a_csv_column(api: Router) -> None:
     }
 
 
-def test_tag_lists_create_shared_with_name_and_endpoint(api: Router) -> None:
-    api.add("POST", "/v2/tag-lists", json={"id": "tl10", "name": "Room A"})
+def test_smart_lists_create_shared_with_name_and_endpoint(api: Router) -> None:
+    api.add("POST", "/v2/smart-lists", json={"id": "sl10", "name": "Room A"})
     save_profile("default", license="LIC-7")
     _labels_csv()
     result = invoke(
-        "tag-lists", "create", "labels.csv", "-c", "label",
+        "smart-lists", "create", "labels.csv", "-c", "label",
         "--name", "Room A", "-e", "METRC_ACTIVE_PACKAGES", "--shared",
     )  # fmt: skip
     assert result.exit_code == 0, result.output
-    assert "Created tag list 'Room A' with ? entries." in result.stderr
-    sent = json.loads(api.requests("POST", "/v2/tag-lists")[0].content)
+    assert "Created Smart List 'Room A' with ? entries." in result.stderr
+    sent = json.loads(api.requests("POST", "/v2/smart-lists")[0].content)
     assert sent["visibility"] == "LICENSE"
     assert sent["licenseNumber"] == "LIC-7"
     assert sent["t3EndpointId"] == "METRC_ACTIVE_PACKAGES"
 
 
-def test_tag_lists_create_missing_column(api: Router) -> None:
+def test_smart_lists_create_missing_column(api: Router) -> None:
     save_profile("default", license="LIC-1")
     _labels_csv()
-    result = invoke("tag-lists", "create", "labels.csv", "--column", "tag")
+    result = invoke("smart-lists", "create", "labels.csv", "--column", "tag")
     assert result.exit_code == 1
     assert "labels.csv has no column 'tag'. Columns: label, room" in result.stderr
 
 
-def test_tag_lists_create_needs_a_license(api: Router) -> None:
+def test_smart_lists_create_needs_a_license(api: Router) -> None:
     save_profile("default")
     _labels_csv()
-    result = invoke("tag-lists", "create", "labels.csv", "--column", "label")
+    result = invoke("smart-lists", "create", "labels.csv", "--column", "label")
     assert result.exit_code == 1
     assert "needs license=" in result.stderr
 
@@ -552,37 +586,75 @@ def _resolved(handle: str, status: str = "FOUND", obj: dict[str, Any] | None = N
     return {"handle": handle, "status": status, "matchCount": {"FOUND": 1, "NOT_FOUND": 0}.get(status, 2), "object": obj}
 
 
-def test_tag_lists_resolve_to_a_file(api: Router) -> None:
+def test_smart_lists_resolve_to_a_file(api: Router) -> None:
     objects = [{"id": 10, "label": "TAG-A"}, {"id": 11, "label": "TAG-B"}, {"id": 12, "label": "TAG-C"}]
     items = [_resolved(str(o["label"]), obj=o) for o in objects]
-    api.add("GET", "/v2/tag-lists/{id}/resolve", handler=cursor_paginated(items))
+    api.add("GET", "/v2/smart-lists/{id}/resolve", handler=cursor_paginated(items))
     save_profile("default")
-    result = invoke("tag-lists", "resolve", "tl9", "-e", "METRC_ACTIVE_PACKAGES", "-o", "resolved.json")
+    result = invoke("smart-lists", "resolve", "sl9", "-e", "METRC_ACTIVE_PACKAGES", "-o", "resolved.json")
     assert result.exit_code == 0, result.output
     assert json.loads(Path("resolved.json").read_text(encoding="utf-8")) == objects
     assert "Resolved 3 objects to resolved.json" in result.stderr
-    requests = api.requests("GET", "/v2/tag-lists/tl9/resolve")
+    requests = api.requests("GET", "/v2/smart-lists/sl9/resolve")
     assert len(requests) == 2
     assert {r.url.params["t3EndpointId"] for r in requests} == {"METRC_ACTIVE_PACKAGES"}
 
 
-def test_tag_lists_resolve_failure_shows_the_handles(api: Router) -> None:
+def test_smart_lists_resolve_failure_shows_the_handles(api: Router) -> None:
     items = [_resolved("TAG-OK", obj={"id": 1}), _resolved("TAG-A", "NOT_FOUND"), _resolved("TAG-B", "AMBIGUOUS")]
     items += [_resolved(f"handle-{i:03d}", "NOT_FOUND") for i in range(3, 60)]
-    api.add("GET", "/v2/tag-lists/{id}/resolve", handler=cursor_paginated(items, page_size=25))
+    api.add("GET", "/v2/smart-lists/{id}/resolve", handler=cursor_paginated(items, page_size=25))
     save_profile("default")
-    result = invoke("tag-lists", "resolve", "tl9")
+    result = invoke("smart-lists", "resolve", "sl9")
     assert result.exit_code == 1
     err = result.stderr
-    assert "✗ 59 of 60 entries in tag list tl9 didn't match exactly one object: 1 AMBIGUOUS, 58 NOT_FOUND." in err
+    assert "✗ 59 of 60 entries in Smart List sl9 didn't match exactly one object: 1 AMBIGUOUS, 58 NOT_FOUND." in err
     assert "Handles that didn't resolve" in err
     assert "TAG-A" in err and "NOT_FOUND" in err
     assert "TAG-B" in err and "AMBIGUOUS" in err
     assert "TAG-OK" not in err
     assert "handle-050" in err
     assert "handle-051" not in err  # only the first 50 errors are listed
-    assert len(api.requests("GET", "/v2/tag-lists/tl9/resolve")) == 3
+    assert len(api.requests("GET", "/v2/smart-lists/sl9/resolve")) == 3
     assert list(Path.cwd().iterdir()) == []
+
+
+def test_smart_lists_appear_in_help_and_tag_lists_do_not() -> None:
+    result = invoke("--help")
+    assert "smart-lists" in result.stdout
+    assert "tag-lists" not in result.stdout
+
+
+DEPRECATED_TAG_LISTS = [
+    (["list", "-l", "LIC-1"], "GET", "/v2/tag-lists"),
+    (["create", "labels.csv", "-c", "label", "-l", "LIC-1"], "POST", "/v2/tag-lists"),
+    (["resolve", "tl9", "-o", "resolved.json"], "GET", "/v2/tag-lists/tl9/resolve"),
+]
+
+
+@pytest.mark.parametrize(("args", "method", "path"), DEPRECATED_TAG_LISTS)
+def test_deprecated_tag_lists_commands_warn_and_use_the_2_2_paths(
+    api: Router, args: list[str], method: str, path: str
+) -> None:
+    api.add("GET", "/v2/tag-lists", handler=cursor_paginated([{"id": "tl9"}], page_size=100))
+    api.add("POST", "/v2/tag-lists", json={"data": {"id": "tl9", "name": "labels", "entryCount": 2}})
+    api.add("GET", "/v2/tag-lists/{id}/resolve", handler=cursor_paginated([_resolved("TAG-A", obj={"id": 1})]))
+    save_profile("default")
+    _labels_csv()
+    result = invoke("tag-lists", *args)
+    assert result.exit_code == 0, result.output
+    command = args[0]
+    assert f"⚠ `t3api tag-lists {command}` is deprecated: use `t3api smart-lists {command}`." in result.stderr
+    assert [f"{r.method} {r.url.path}" for r in api.calls] == [f"{method} {path}"]
+
+
+def test_deprecated_tag_lists_resolve_failure_keeps_the_2_2_wording(api: Router) -> None:
+    items = [_resolved("TAG-OK", obj={"id": 1}), _resolved("TAG-A", "NOT_FOUND")]
+    api.add("GET", "/v2/tag-lists/{id}/resolve", handler=cursor_paginated(items))
+    save_profile("default")
+    result = invoke("tag-lists", "resolve", "tl9")
+    assert result.exit_code == 1
+    assert "✗ 1 of 2 entries in tag list tl9 didn't match exactly one object: 1 NOT_FOUND." in result.stderr
 
 
 # --------------------------------------------------------------------------- spec

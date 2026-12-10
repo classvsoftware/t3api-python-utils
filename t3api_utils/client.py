@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 import httpx2
 
-from t3api_utils import _api, _console
+from t3api_utils import _api, _console, _deprecation
 from t3api_utils._http import DEFAULT_HOST, DEFAULT_TIMEOUT, build_client
 from t3api_utils.auth.credentials import BearerAuth, CredentialKind, SecretKeyAuth, credential_kind
 from t3api_utils.auth.secret_keys import SecretKeys
@@ -25,8 +25,9 @@ from t3api_utils.spec.registry import Endpoint, Kind, Registry
 from t3api_utils.writes import BulkResult, OnError, WriteResult, _message
 
 if TYPE_CHECKING:
+    from t3api_utils._tag_lists import TagLists
     from t3api_utils.auth.store import Profile
-    from t3api_utils.tag_lists import TagLists
+    from t3api_utils.smart_lists import SmartLists
 
 logger = logging.getLogger("t3api_utils")
 
@@ -158,10 +159,22 @@ class T3Client:
         return SecretKeys(self)
 
     @property
-    def tag_lists(self) -> TagLists:
-        """Create, fill and resolve tag lists (:class:`~t3api_utils.tag_lists.TagLists`)."""
-        from t3api_utils.tag_lists import TagLists
+    def smart_lists(self) -> SmartLists:
+        """Create, fill and resolve Smart Lists (:class:`~t3api_utils.smart_lists.SmartLists`)."""
+        from t3api_utils.smart_lists import SmartLists
 
+        return SmartLists(self)
+
+    @property
+    def tag_lists(self) -> TagLists:
+        """Deprecated: use :attr:`smart_lists`.
+
+        It warns, then works exactly as in 2.2, including the code
+        ``TAG_LIST_UNRESOLVED_ENTRIES`` on resolve errors.
+        """
+        from t3api_utils._tag_lists import TagLists
+
+        _deprecation.warn_renamed("client.tag_lists", "client.smart_lists")
         return TagLists(self)
 
     # ------------------------------------------------------------------ low level
@@ -919,10 +932,11 @@ class T3Client:
         filter_logic: Literal["and", "or"] | None = None,
         sort: str | None = None,
         row_limit: int | None = None,
-        tag_list: str | None = None,
+        smart_list: str | None = None,
         delivery: Literal["inline", "email"] | None = None,
         email: str | None = None,
         params: Mapping[str, Any] | None = None,
+        tag_list: str | None = None,
     ) -> Any:
         """Download a server-side report (see :func:`t3api_utils.reports.report`)."""
         from t3api_utils.reports import report
@@ -930,7 +944,7 @@ class T3Client:
         return report(
             self, endpoint, licenses=licenses, format=format, to=to, columns=columns,
             filter=filter, filter_logic=filter_logic, sort=sort, row_limit=row_limit,
-            tag_list=tag_list, delivery=delivery, email=email, params=params,
+            smart_list=smart_list, delivery=delivery, email=email, params=params, tag_list=tag_list,
         )  # fmt: skip
 
     def report_url(
@@ -944,16 +958,17 @@ class T3Client:
         filter_logic: Literal["and", "or"] | None = None,
         sort: str | None = None,
         row_limit: int | None = None,
-        tag_list: str | None = None,
+        smart_list: str | None = None,
         params: Mapping[str, Any] | None = None,
+        tag_list: str | None = None,
     ) -> str:
         """A report URL with the secret key in it, for spreadsheets (see :func:`t3api_utils.reports.report_url`)."""
         from t3api_utils.reports import report_url
 
         return report_url(
             self, endpoint, licenses=licenses, format=format, columns=columns, filter=filter,
-            filter_logic=filter_logic, sort=sort, row_limit=row_limit, tag_list=tag_list,
-            params=params,
+            filter_logic=filter_logic, sort=sort, row_limit=row_limit, smart_list=smart_list,
+            params=params, tag_list=tag_list,
         )  # fmt: skip
 
     # ------------------------------------------------------------------ helpers

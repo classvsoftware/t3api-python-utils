@@ -11,10 +11,11 @@ from urllib.parse import parse_qs, urlsplit
 import httpx2
 import pytest
 
+from t3api_utils import reports
 from t3api_utils._http import REPORT_TIMEOUT
 from t3api_utils.auth.credentials import BearerAuth, SecretKeyAuth
 from t3api_utils.client import T3Client
-from t3api_utils.errors import NetworkError, SpecError, T3Error, TagListResolveError, ValidationError
+from t3api_utils.errors import NetworkError, SmartListResolveError, SpecError, T3Error, ValidationError
 from tests.conftest import Router
 
 REPORT = "/v2/items/report"
@@ -305,17 +306,25 @@ def test_inline_delivery_is_sent(client: T3Client, csv_report: Router) -> None:
     assert params_of(csv_report)["delivery"] == "inline"
 
 
-# --------------------------------------------------------------------------- tag_list=
+# --------------------------------------------------------------------------- smart_list= and tag_list=
 
 
-def test_report_with_a_tag_list(client: T3Client, csv_report: Router) -> None:
-    assert client.report("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1") == CSV
+def deprecation_messages(record: pytest.WarningsRecorder) -> list[str]:
+    assert {w.filename for w in record} == {__file__}
+    return [str(w.message) for w in record]
+
+
+def test_report_with_a_smart_list(client: T3Client, csv_report: Router) -> None:
+    assert client.report("ITEMS_REPORT", licenses="LIC-1", smart_list="sl-1") == CSV
     params = params_of(csv_report)
-    assert params["tagListId"] == "tl-1"
-    assert set(params.keys()) == {"licenseNumber", "contentType", "tagListId"}
+    assert params["smartListId"] == "sl-1"
+    assert set(params.keys()) == {"licenseNumber", "contentType", "smartListId"}
 
 
-def test_report_with_unresolved_tag_list_entries_raises(client: T3Client, router: Router, tmp_path: Path) -> None:
+@pytest.mark.parametrize("code", ["SMART_LIST_UNRESOLVED_ENTRIES", "TAG_LIST_UNRESOLVED_ENTRIES"])
+def test_report_with_unresolved_smart_list_entries_raises(
+    client: T3Client, router: Router, tmp_path: Path, code: str
+) -> None:
     errors = [
         {"handle": "A1", "reason": "NOT_FOUND", "matchCount": 0},
         {"handle": "A2", "reason": "AMBIGUOUS", "matchCount": 2},
@@ -324,16 +333,36 @@ def test_report_with_unresolved_tag_list_entries_raises(client: T3Client, router
         "GET",
         REPORT,
         status=422,
-        json={"code": "TAG_LIST_UNRESOLVED_ENTRIES", "detail": "2 of 3 entries did not resolve", "errors": errors},
+        json={"code": code, "detail": "2 of 3 entries did not resolve", "errors": errors},
         headers={"content-type": "application/problem+json"},
     )
     target = tmp_path / "reports" / "items.csv"
-    with pytest.raises(TagListResolveError) as info:
-        client.report("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1", to=target)
+    with pytest.raises(SmartListResolveError) as info:
+        client.report("ITEMS_REPORT", licenses="LIC-1", smart_list="sl-1", to=target)
     assert info.value.errors == errors
     assert info.value.status_code == 422
+    assert info.value.code == code
     assert info.value.detail == "2 of 3 entries did not resolve"
     assert list(target.parent.iterdir()) == []
+
+
+def test_report_with_the_deprecated_tag_list_still_sends_tag_list_id(client: T3Client, csv_report: Router) -> None:
+    with pytest.warns(DeprecationWarning) as record:
+        assert client.report("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1") == CSV
+        reports.report(client, "ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1")
+    assert deprecation_messages(record) == [
+        "report(tag_list=...) is deprecated: tag lists are now Smart Lists. Use report(smart_list=...) instead."
+    ] * 2
+    for request in csv_report.calls:
+        assert request.url.params["tagListId"] == "tl-1"
+        assert set(request.url.params.keys()) == {"licenseNumber", "contentType", "tagListId"}
+
+
+@pytest.mark.parametrize("method", ["report", "report_url"])
+def test_smart_list_and_tag_list_together_are_refused(client: T3Client, router: Router, method: str) -> None:
+    with pytest.raises(ValueError, match=r"^Pass smart_list= or tag_list=, not both\.$"):
+        getattr(client, method)("ITEMS_REPORT", licenses="LIC-1", smart_list="sl-1", tag_list="tl-1")
+    assert router.calls == []
 
 
 # --------------------------------------------------------------------------- report_url
@@ -383,10 +412,22 @@ def test_report_url_defaults(router: Router) -> None:
     }
 
 
-def test_report_url_with_a_tag_list(client: T3Client, router: Router) -> None:
-    url = client.report_url("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1")
+def test_report_url_with_a_smart_list(client: T3Client, router: Router) -> None:
+    url = client.report_url("ITEMS_REPORT", licenses="LIC-1", smart_list="sl-1")
     assert router.calls == []
-    assert parse_qs(urlsplit(url).query)["tagListId"] == ["tl-1"]
+    assert parse_qs(urlsplit(url).query)["smartListId"] == ["sl-1"]
+
+
+def test_report_url_with_the_deprecated_tag_list_still_sends_tag_list_id(client: T3Client, router: Router) -> None:
+    with pytest.warns(DeprecationWarning) as record:
+        url = client.report_url("ITEMS_REPORT", licenses="LIC-1", tag_list="tl-1")
+    assert deprecation_messages(record) == [
+        "report_url(tag_list=...) is deprecated: tag lists are now Smart Lists. Use report_url(smart_list=...) instead."
+    ]
+    assert router.calls == []
+    query = parse_qs(urlsplit(url).query)
+    assert query["tagListId"] == ["tl-1"]
+    assert "smartListId" not in query
 
 
 def test_report_url_warns_every_call(client: T3Client, caplog: pytest.LogCaptureFixture) -> None:

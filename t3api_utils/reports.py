@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
-from t3api_utils import _api
+from t3api_utils import _api, _deprecation
 from t3api_utils._http import REPORT_TIMEOUT
 from t3api_utils.errors import T3Error
 
@@ -37,6 +37,19 @@ def _licenses(client: T3Client, licenses: LicenseArg) -> list[str]:
     return values
 
 
+def _list_param(*, smart_list: str | None, tag_list: str | None, caller: str) -> dict[str, str]:
+    """The query parameter that scopes a report to a Smart List.
+
+    The deprecated ``tag_list=`` still sends ``tagListId``, as it did in 2.2.
+    """
+    if smart_list and tag_list:
+        raise ValueError("Pass smart_list= or tag_list=, not both.")
+    if tag_list:
+        _deprecation.warn_renamed(f"{caller}(tag_list=...)", f"{caller}(smart_list=...)")
+        return {"tagListId": tag_list}
+    return {"smartListId": smart_list} if smart_list else {}
+
+
 def _query(
     client: T3Client,
     *,
@@ -47,7 +60,7 @@ def _query(
     filter_logic: str | None,
     sort: str | None,
     row_limit: int | None,
-    tag_list: str | None,
+    list_param: Mapping[str, str],
     params: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     if format not in FORMATS:
@@ -65,8 +78,7 @@ def _query(
         query["sort"] = sort
     if row_limit is not None:
         query["rowLimit"] = row_limit
-    if tag_list:
-        query["tagListId"] = tag_list
+    query.update(list_param)
     return query
 
 
@@ -82,10 +94,11 @@ def report(
     filter_logic: str | None = None,
     sort: str | None = None,
     row_limit: int | None = None,
-    tag_list: str | None = None,
+    smart_list: str | None = None,
     delivery: str | None = None,
     email: str | None = None,
     params: Mapping[str, Any] | None = None,
+    tag_list: str | None = None,
 ) -> Any:
     """Download a report.
 
@@ -100,20 +113,22 @@ def report(
         filter_logic: ``"and"`` or ``"or"``, as in :meth:`T3Client.collect`.
         sort: ``field:asc`` or ``field:desc``.
         row_limit: Stop after this many rows.
-        tag_list: A tag list's ID (``tagListId``). The report has one row per
-            entry, in the order they were added. ``licenses`` must be the
-            list's one license, and ``filter``, ``filter_logic``, ``sort`` and
-            ``row_limit`` can't be used with it.
+        smart_list: A Smart List's ID (``smartListId``). The report has one
+            row per entry, in the order they were added. ``licenses`` must be
+            the list's one license, and ``filter``, ``filter_logic``, ``sort``
+            and ``row_limit`` can't be used with it.
         delivery: ``"email"`` asks the server to email the report to ``email``.
         params: Any other query parameters, by their spec names.
+        tag_list: Deprecated: use ``smart_list``. It warns, then sends
+            ``tagListId`` as in 2.2. Passing both raises ``ValueError``.
 
     Returns:
         The file path with ``to=``; parsed JSON for ``format="json"`` or email
         delivery; the sheet URL for ``googleSheets``; otherwise ``bytes``.
 
     Raises:
-        TagListResolveError: with ``tag_list``, some entries matched no row or
-            several. ``errors`` lists them (the first 1,000).
+        SmartListResolveError: with ``smart_list``, some entries matched no row
+            or several. ``errors`` lists them (the first 1,000).
     """
     if format is None:
         format = _SUFFIX_FORMATS.get(Path(to).suffix.lower(), "csv") if to else "csv"
@@ -121,10 +136,11 @@ def report(
         raise ValueError('delivery="email" needs email=.')
     if email and delivery != "email" and format != "googleSheets":
         raise ValueError('email= only applies with delivery="email".')
+    list_param = _list_param(smart_list=smart_list, tag_list=tag_list, caller="report")
     ep = client._resolve(endpoint, method="GET", kind="report")
     query = _query(
         client, licenses=licenses, format=format, columns=columns, filter=filter,
-        filter_logic=filter_logic, sort=sort, row_limit=row_limit, tag_list=tag_list,
+        filter_logic=filter_logic, sort=sort, row_limit=row_limit, list_param=list_param,
         params=params,
     )  # fmt: skip
     if delivery:
@@ -162,15 +178,16 @@ def report_url(
     filter_logic: str | None = None,
     sort: str | None = None,
     row_limit: int | None = None,
-    tag_list: str | None = None,
+    smart_list: str | None = None,
     params: Mapping[str, Any] | None = None,
+    tag_list: str | None = None,
 ) -> str:
     """A report URL with the secret key in ``?secretKey=``, for Excel or Google Sheets.
 
     It sends no request. Anyone with the URL can use the key: deleting the key
     (``t3api keys revoke``) is the only way to cut off a leaked URL, because
     rotating keeps the same key value. The arguments are as for :func:`report`;
-    with ``tag_list``, the spreadsheet follows the list as it changes.
+    with ``smart_list``, the spreadsheet follows the list as it changes.
     """
     key = client.secret_key
     if key is None:
@@ -178,10 +195,11 @@ def report_url(
             "report_url() needs a secret key: a JWT in a URL would stop working within "
             "24 hours. Run `t3api login` and accept the secret key offer."
         )
+    list_param = _list_param(smart_list=smart_list, tag_list=tag_list, caller="report_url")
     ep = client._resolve(endpoint, method="GET", kind="report")
     query = _query(
         client, licenses=licenses, format=format, columns=columns, filter=filter,
-        filter_logic=filter_logic, sort=sort, row_limit=row_limit, tag_list=tag_list,
+        filter_logic=filter_logic, sort=sort, row_limit=row_limit, list_param=list_param,
         params=params,
     )  # fmt: skip
     client.spec.check_params(

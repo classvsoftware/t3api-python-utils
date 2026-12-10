@@ -5,7 +5,7 @@ How a write behaves depends on the route's kind in the spec:
 * ``metrc_write`` routes take ``submit``. Without ``submit=True`` they are a
   dry run: T3 checks the request statically (format, required fields and
   types, not whether the records it names exist) and nothing reaches Metrc.
-* ``immediate_write`` routes (auth, tag lists, label layouts, saved reports,
+* ``immediate_write`` routes (auth, Smart Lists, label layouts, saved reports,
   support tickets) take effect at once and have no dry run.
 """
 

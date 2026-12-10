@@ -1,4 +1,4 @@
-# Reports and tag lists
+# Reports and Smart Lists
 
 Both are built on the T3 server, so they do work that would otherwise take
 many requests and some local code.
@@ -40,7 +40,7 @@ file first, then renamed, so a failed download never leaves half a file) and
 | `columns` | Columns to include, in order, as a list or comma-separated string. Each report has its own default set. An unknown name fails with a 400 that lists the valid ones. |
 | `filter`, `filter_logic`, `sort` | As in [`collect()`](collections.md#arguments). |
 | `row_limit` | Return only the first this-many rows. |
-| `tag_list` | A tag list's ID: one row per entry, in list order. See [A whole list as a report](#a-whole-list-as-a-report). |
+| `smart_list` | A Smart List's ID: one row per entry, in list order. See [A whole list as a report](#a-whole-list-as-a-report). |
 | `delivery`, `email` | `delivery="email"` with `email=` asks the server to email the report instead. |
 | `params` | Any other query parameters, by their spec names. |
 
@@ -114,14 +114,14 @@ Paste the URL into Google Sheets as `=IMPORTDATA("<url>")`, or into Excel with
 
 From the command line: `t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --url`.
 
-## Tag lists
+## Smart Lists
 
-A tag list is a list of **handles** kept on the T3 server, usually Metrc tag
+A Smart List is a list of **handles** kept on the T3 server, usually Metrc tag
 labels. T3 resolves the list to the objects those handles stand for. It's the
 quickest way from a column of scanned labels to full package records, and the
 list can be shared with everyone on the license.
 
-`client.tag_lists` wraps `/v2/tag-lists`.
+`client.smart_lists` wraps `/v2/smart-lists`.
 
 ### From a CSV to packages
 
@@ -134,14 +134,14 @@ label
 
 ```python
 with t3.connect() as client:
-    tl = client.tag_lists.from_csv(
+    sl = client.smart_lists.from_csv(
         "labels.csv",
         column="label",
         license="LIC-00001",
         endpoint="METRC_ACTIVE_PACKAGES",
         name="Room A",
     )
-    packages = tl.resolve()
+    packages = sl.resolve()
     t3.to_csv(packages, "room-a-packages.csv")
 ```
 
@@ -168,30 +168,30 @@ defaults to the file name. A TSV file works the same way.
   so `create()`, `add()`, `remove()` and `scan()` send larger batches in
   chunks.
 
-Each of these returns a `TagList`.
+Each of these returns a `SmartList`.
 
 ### Working with a list
 
-A `TagList` has the list's fields and the `client.tag_lists` methods bound to
-its ID:
+A `SmartList` has the list's fields and the `client.smart_lists` methods bound
+to its ID:
 
 ```python
-tl.id, tl.name, tl.license, tl.endpoint     # common fields
-tl["entryCount"]                             # any field, from tl.data
+sl.id, sl.name, sl.license, sl.endpoint     # common fields
+sl["entryCount"]                             # any field, from sl.data
 
-tl.add(["1A4000000000000000000004"])         # {"created": 1, "updated": 0}
-tl.remove(["1A4000000000000000000001"])      # counts, plus handlesNotFound
-tl.scan(["1A4000000000000000000002"])        # mark as scanned
-tl.entries()                                 # every entry, in the order added
-tl.update(name="Room A (done)")              # change fields, e.g. archived=True
-tl.refresh()                                 # reload from the server
+sl.add(["1A4000000000000000000004"])         # {"created": 1, "updated": 0}
+sl.remove(["1A4000000000000000000001"])      # counts, plus handlesNotFound
+sl.scan(["1A4000000000000000000002"])        # mark as scanned
+sl.entries()                                 # every entry, in the order added
+sl.update(name="Room A (done)")              # change fields, e.g. archived=True
+sl.refresh()                                 # reload from the server
 ```
 
 To find an existing list:
 
 ```python
-lists = client.tag_lists.list(license="LIC-00001")
-tl = client.tag_lists.get(lists[0]["id"])
+lists = client.smart_lists.list(license="LIC-00001")
+sl = client.smart_lists.get(lists[0]["id"])
 ```
 
 `list()` also takes `visibility=`, `endpoint=` and `archived=`.
@@ -206,32 +206,32 @@ rather than in parallel as collections do.
 entries were added:
 
 ```python
-packages = tl.resolve()
-superpackages = tl.resolve("METRC_ACTIVE_SUPERPACKAGES")
-slim = tl.resolve(mask=["label", "item.name", "quantity"])
+packages = sl.resolve()
+superpackages = sl.resolve("METRC_ACTIVE_SUPERPACKAGES")
+slim = sl.resolve(mask=["label", "item.name", "quantity"])
 ```
 
 Each collection matches on one field, decided by the server: `label` for
 packages, plants and tags; `packageLabel` for transferred packages;
 `manifestNumber` for transfers; `name` for items, harvests, plant batches and
 strains. A list can be resolved against any of the collections T3 supports for
-tag lists, not just its default. `include=` attaches related data, and is only
+Smart Lists, not just its default. `include=` attaches related data, and is only
 accepted with a `/super` collection.
 
 **All or nothing.** If any handle matches no object, or more than one,
-`resolve()` raises `TagListResolveError` once it has read the whole list. Its
+`resolve()` raises `SmartListResolveError` once it has read the whole list. Its
 `errors` holds one dict per problem handle, with `handle`, `reason`
 (`NOT_FOUND` or `AMBIGUOUS`) and `matchCount`:
 
 ```python
 try:
-    packages = tl.resolve()
-except t3.TagListResolveError as exc:
+    packages = sl.resolve()
+except t3.SmartListResolveError as exc:
     for problem in exc.errors:
         print(f"{problem['handle']}: {problem['reason']} ({problem['matchCount']} matches)")
 ```
 
-Fix the CSV, `tl.remove()` the bad handles, or resolve against a different
+Fix the CSV, `sl.remove()` the bad handles, or resolve against a different
 collection (for example inactive packages) and try again.
 
 **Every entry's status.** `resolve_entries()` takes the same arguments and
@@ -241,23 +241,23 @@ with three fields added: `status` (`FOUND`, `NOT_FOUND` or `AMBIGUOUS`),
 otherwise. `mask=` and `include=` apply to `object`.
 
 ```python
-entries = tl.resolve_entries()
+entries = sl.resolve_entries()
 found = [e["object"] for e in entries if e["status"] == "FOUND"]
 missing = [e["handle"] for e in entries if e["status"] == "NOT_FOUND"]
 ```
 
 ### A whole list as a report
 
-`tag_list=` on [`report()`](#downloading) and [`report_url()`](#report-urls-for-spreadsheets)
-scopes a report to a list. The file has one row per entry, in the order the
+`smart_list=` on [`report()`](#downloading) and [`report_url()`](#report-urls-for-spreadsheets)
+scopes a report to a list, by sending `smartListId`. The file has one row per entry, in the order the
 entries were added, formatted as the report formats any row, and comes in one
 request:
 
 ```python
 client.report(
     "ACTIVE_PACKAGES_REPORT",
-    licenses=tl.license,
-    tag_list=tl.id,
+    licenses=sl.license,
+    smart_list=sl.id,
     to="room-a.xlsx",
 )
 ```
@@ -267,27 +267,52 @@ client.report(
   list picks the rows.
 - The report's row cap applies (50,000, or 5,000 for a super report).
 - It's all or nothing too: if any entry matches no row, or more than one, it
-  raises `TagListResolveError` listing the first 1,000 problem handles.
-- A `report_url()` with `tag_list=` reads the list each time the spreadsheet
+  raises `SmartListResolveError` listing the first 1,000 problem handles.
+- A `report_url()` with `smart_list=` reads the list each time the spreadsheet
   refreshes, so it follows the list as entries are added and removed.
 
-**When tag lists don't fit**, for example matching on a field the server
+**When Smart Lists don't fit**, for example matching on a field the server
 doesn't match on, or on several columns at once, load the collection and use
 [`t3.filter_rows()`](local-data.md#filtering-against-a-csv) instead.
 
 **COA extraction** has no helper yet. Call the route directly:
-`client.post("/v2/tag-lists/{tag_list_id}/coa-extraction", tag_list_id=tl.id, json={...})`,
+`client.post(f"/v2/smart-lists/{sl.id}/coa-extraction", json={...})`,
 with the body the [T3 API docs](https://api.trackandtrace.tools/v2/docs) describe.
 
 ### From the command line
 
 ```bash
-t3api tag-lists create labels.csv --column label --endpoint METRC_ACTIVE_PACKAGES --name "Room A"
-t3api tag-lists list -l LIC-00001
-t3api tag-lists resolve <list-id> -o room-a.csv
-t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --tag-list <list-id> -o room-a.xlsx
+t3api smart-lists create labels.csv --column label --endpoint METRC_ACTIVE_PACKAGES --name "Room A"
+t3api smart-lists list -l LIC-00001
+t3api smart-lists resolve <list-id> -o room-a.csv
+t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --smart-list <list-id> -o room-a.xlsx
 ```
 
 `create` prints the new list's ID on stdout, so a shell script can capture it.
-If `resolve` or `report --tag-list` fails, it prints a table of the handles
+If `resolve` or `report --smart-list` fails, it prints a table of the handles
 that didn't resolve.
+
+### The old tag list names
+
+Smart Lists were called tag lists before 2.3. The 2.2 names still work as they
+did. Each one warns and names its replacement: a `DeprecationWarning` from
+Python, or a message on stderr from the `t3api` command.
+
+| 2.2 name (deprecated) | Use instead |
+|---|---|
+| `client.tag_lists` | `client.smart_lists` |
+| `t3.TagList` | `t3.SmartList` |
+| `t3.TagListResolveError` | `t3.SmartListResolveError` |
+| `report(tag_list=...)`, `report_url(tag_list=...)` | `smart_list=...` |
+| `t3api_utils.tag_lists` | `t3api_utils.smart_lists` |
+| `t3api tag-lists ...` | `t3api smart-lists ...` |
+| `t3api report --tag-list` | `t3api report --smart-list` |
+
+`TagList` and `TagListResolveError` are the same classes as `SmartList` and
+`SmartListResolveError`, so `except t3.TagListResolveError` still catches every
+resolve failure. The old names keep their 2.2 behavior in full: `tag_list=`
+still sends `tagListId`, and errors from the old names still carry the code
+`TAG_LIST_UNRESOLVED_ENTRIES` rather than `SMART_LIST_UNRESOLVED_ENTRIES`.
+
+Python hides `DeprecationWarning` outside `__main__` by default. To find every
+old name in a project, run it with `python -W default::DeprecationWarning`.

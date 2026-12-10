@@ -24,7 +24,7 @@ so pin `t3api-utils<2` if you need to keep a 1.x script running unchanged.
   server error. 1.x could send the same failed POST three times.
 - **No DuckDB or pyarrow.** Export to CSV or JSON. (DuckDB caused install
   problems on Windows.)
-- **Server-side reports and tag lists** are first-class.
+- **Server-side reports and Smart Lists** are first-class.
 - **A `t3api` command** replaces the numbered interactive menu and the
   tutorial script.
 
@@ -49,7 +49,7 @@ so pin `t3api-utils<2` if you need to keep a 1.x script running unchanged.
 | `get_authenticated_client_or_error()` and about 22 other auth functions | [`t3.connect()`](guide/authentication.md) |
 | `*_with_validation` variants | `connect(validate=True)`, the default |
 | API-key auth, `API_KEY`, `API_STATE_CODE` | Removed. Use a secret key. |
-| `?secretKey=` query transport | Header only for requests; [`client.report_url()`](guide/reports-and-tag-lists.md#report-urls-for-spreadsheets) for spreadsheet URLs |
+| `?secretKey=` query transport | Header only for requests; [`client.report_url()`](guide/reports-and-smart-lists.md#report-urls-for-spreadsheets) for spreadsheet URLs |
 | `.t3.env`, `ConfigManager`, 37 `EnvKeys` | Profiles and keyring, plus [9 env vars](guide/authentication.md#environment-variables) |
 | `T3APIClient` (async) and its sync wrappers | `T3Client` (sync) |
 | `send_api_request[_async]`, 8 `request_*` helpers | `client.request()`, `client.get()` / `post()` / ..., `client.http` |
@@ -60,7 +60,7 @@ so pin `t3api-utils<2` if you need to keep a 1.x script running unchanged.
 | `questionary` prompts in example scripts | [`t3.confirm()`, `t3.ask()`, `t3.choose()`](guide/prompts.md) |
 | `interactive_collection_handler`, `main/handlers.py` | `t3api pull`, `t3.inspect()` |
 | `inspect_collection` | `t3.inspect()` (needs `[tui]`) |
-| `match_collection_from_csv` | [`client.tag_lists`](guide/reports-and-tag-lists.md#tag-lists), [`t3.filter_rows()`](guide/local-data.md#filtering-against-a-csv) |
+| `match_collection_from_csv` | [`client.smart_lists`](guide/reports-and-smart-lists.md#smart-lists), [`t3.filter_rows()`](guide/local-data.md#filtering-against-a-csv) |
 | `save_collection_to_*`, `save_dicts_to_*` | [`t3.to_csv()`, `t3.to_json()`](guide/local-data.md#exporting) |
 | `db/` (DuckDB tables, schema export) | Removed |
 | `style/`, `logging.setup_logging()` | Internal, or gone. Use the standard `logging` module. |

@@ -29,7 +29,7 @@ def test_version_prints_to_stdout() -> None:
 def test_no_arguments_shows_help() -> None:
     result = invoke()
     assert result.exit_code in (0, 2)  # click >= 8.2 exits 2 for no_args_is_help
-    for command in ("login", "logout", "pull", "report", "tag-lists", "spec"):
+    for command in ("login", "logout", "pull", "report", "smart-lists", "spec"):
         assert command in result.output
 
 

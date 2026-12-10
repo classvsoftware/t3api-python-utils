@@ -8,7 +8,7 @@ in the spec:
 | Route kind | `submit` left out | `submit=True` |
 |---|---|---|
 | `metrc_write` (85 routes today: creating packages, discontinuing items, adjusting, finishing, ...) | **Dry run.** T3 checks the request (see [What a dry run checks](#what-a-dry-run-checks)) and nothing reaches Metrc. | Sent to Metrc. |
-| `immediate_write` (28 routes: auth, tag lists, label layouts, saved reports, support tickets, photo uploads) | Takes effect immediately. | Raises `ValueError`: the route has no dry run. |
+| `immediate_write` (28 routes: auth, Smart Lists, label layouts, saved reports, support tickets, photo uploads) | Takes effect immediately. | Raises `ValueError`: the route has no dry run. |
 
 So a forgotten `submit=True` costs you a harmless dry run, never an accidental
 change in Metrc. Passing `submit=` at all, `True` or `False`, to an immediate
@@ -88,7 +88,7 @@ with t3.connect() as client:
 | `submit` | `True` sends a Metrc write for real. |
 | `dynamic` | `True` also asks for the route's dynamic checks. See [What a dry run checks](#what-a-dry-run-checks). |
 | `timeout` | Override the request timeout for this call. |
-| `**path_params` | Path parameters such as `tag_list_id=`. |
+| `**path_params` | Path parameters such as `public_id=`. |
 
 Each returns a `WriteResult`:
 
@@ -325,19 +325,18 @@ to run unless you pass `confirm=True`, or `submit="ask"` to have a person
 confirm in the terminal:
 
 ```python
-tl = client.tag_lists.create("Room A", license=lic)
+sl = client.smart_lists.create("Room A", license=lic)
 labels = ["1A4000000000000000000001", "1A4000000000000000000002"]
 
 client.bulk(
-    "/v2/tag-lists/{tag_list_id}/entries",
+    f"/v2/smart-lists/{sl.id}/entries",
     rows=[{"entries": [{"handle": label}]} for label in labels],
     method="POST",
-    tag_list_id=tl.id,
     confirm=True,
 )
 ```
 
-(For tag lists, `client.tag_lists` is simpler; this only shows the shape.)
+(For Smart Lists, `client.smart_lists` is simpler; this only shows the shape.)
 `method=` picks the operation when a path has several write methods.
 
 ## A complete script

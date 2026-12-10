@@ -64,14 +64,17 @@ A release isn't finished until the docs site at <https://classvsoftware.github.i
 ```
 t3api_utils/
   __init__.py          public API: connect, T3Client, inspect, filter_rows, to_csv, to_json, read_rows,
-                       pick_file, confirm, ask, choose, errors, WriteResult/BulkResult/RowResult, TagList,
-                       Endpoint, auth classes
+                       pick_file, confirm, ask, choose, errors, WriteResult/BulkResult/RowResult, SmartList,
+                       SmartListResolveError, Endpoint, auth classes
   client.py            T3Client: request(), get/post/put/patch/delete(), download(), collect(), iter_rows(),
                        bulk(), report(), report_url(), whoami(), licenses(), sandbox state, pickers, namespaces
   errors.py            exception hierarchy; error_from_response() maps status codes to classes
   writes.py            WriteResult, BulkResult, RowResult, bulk()
   reports.py           report(), report_url()
-  tag_lists.py         TagLists (client.tag_lists) and TagList
+  smart_lists.py       SmartLists (client.smart_lists) and SmartList
+  tag_lists.py         deprecated shim: the 2.2 names, warning on use (since 2.3.0)
+  _tag_lists.py        TagLists, the deprecated client.tag_lists: /v2/tag-lists, tagListId, as in 2.2
+  _deprecation.py      DeprecationWarning helper pointing at the caller's line
   local.py             filter_rows(), to_csv(), to_json(), read_rows(), flatten()
   pickers.py           choose(), pick_license(), pick_endpoint(), pick_file() as Rich tables
   prompts.py           public confirm() (default no) and ask(parse=...)

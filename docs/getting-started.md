@@ -2,7 +2,7 @@
 
 This page walks through the whole library in the order you'd use it: log in,
 connect, pick a license, load data, look at it, write it back, and use the
-server's reports and tag lists. Each step links to a guide page with the
+server's reports and Smart Lists. Each step links to a guide page with the
 details.
 
 The examples use `LIC-00001` as the license number. Use one of yours.
@@ -279,7 +279,7 @@ Most Metrc write routes take a list of objects, even for one, so their `json=`
 is `[{...}]`. `/v2/items/discontinue` is one of the few that take a single
 object.
 
-A few T3 routes, such as tag lists and secret keys, act immediately and have
+A few T3 routes, such as Smart Lists and secret keys, act immediately and have
 no dry run. Passing `submit=` to one of them raises `ValueError`, so you can't
 mistake one for the other. More in [Writes](guide/writes.md).
 
@@ -330,37 +330,37 @@ client.report(
 ```
 
 List every report with `t3api endpoints --kind report`. More in
-[Reports and tag lists](guide/reports-and-tag-lists.md#reports).
+[Reports and Smart Lists](guide/reports-and-smart-lists.md#reports).
 
-## 12. Tag lists
+## 12. Smart Lists
 
-A tag list is a list of handles (usually package tag labels) kept on the
+A Smart List is a list of handles (usually package tag labels) kept on the
 server. T3 resolves it to the objects those handles stand for. It's the
 quickest way to go from a column of scanned labels to full package records:
 
 ```python
-tl = client.tag_lists.from_csv(
+sl = client.smart_lists.from_csv(
     "labels.csv",
     column="label",
     license=lic,
     endpoint="METRC_ACTIVE_PACKAGES",
     name="Room A",
 )
-packages = tl.resolve()
+packages = sl.resolve()
 ```
 
 Resolving is all or nothing. If any label matches no package, or more than one,
-`resolve()` raises `t3.TagListResolveError` listing each problem handle:
+`resolve()` raises `t3.SmartListResolveError` listing each problem handle:
 
 ```python
 try:
-    packages = tl.resolve()
-except t3.TagListResolveError as exc:
+    packages = sl.resolve()
+except t3.SmartListResolveError as exc:
     for problem in exc.errors:
         print(problem["handle"], problem["reason"])
 ```
 
-More in [Reports and tag lists](guide/reports-and-tag-lists.md#tag-lists).
+More in [Reports and Smart Lists](guide/reports-and-smart-lists.md#smart-lists).
 
 ## 13. See the HTTP traffic
 
@@ -383,8 +383,8 @@ t3api whoami
 t3api pull METRC_ACTIVE_PACKAGES -l LIC-00001 -o packages.csv
 t3api pull METRC_ACTIVE_ITEMS --filter name__contains:flower --inspect
 t3api report ITEMS_REPORT -l LIC-00001 -o items.xlsx
-t3api tag-lists create labels.csv --column label --endpoint METRC_ACTIVE_PACKAGES
-t3api tag-lists resolve <list-id> -o room-a.csv
+t3api smart-lists create labels.csv --column label --endpoint METRC_ACTIVE_PACKAGES
+t3api smart-lists resolve <list-id> -o room-a.csv
 ```
 
 Every command is listed in [The t3api command](guide/cli.md).

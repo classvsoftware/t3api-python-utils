@@ -35,7 +35,7 @@ How to run it:
   library's progress logs, `--version` prints the version, and `--sandbox`
   uses the [Metrc sandbox](authentication.md#sandbox).
 - **Sandbox.** `t3api --sandbox COMMAND` (or `T3_SANDBOX=1`) runs `whoami`,
-  `pull`, `report` and the `tag-lists` commands against the Metrc sandbox.
+  `pull`, `report` and the `smart-lists` commands against the Metrc sandbox.
   The profile's default license is ignored there, so pass `-l` with a sandbox
   license (or pick one when asked). `login`, `logout`, `keys` and `license`
   manage the credential and the profile, and always use the real account.
@@ -176,10 +176,10 @@ t3api pull --inspect
 ### report
 
 ```bash
-t3api report ENDPOINT [-l LIC]... [--format F] [-o FILE] [--columns C] [-f FILTER]... [--sort S] [--tag-list ID] [--url] [-p P]
+t3api report ENDPOINT [-l LIC]... [--format F] [-o FILE] [--columns C] [-f FILTER]... [--sort S] [--smart-list ID] [--url] [-p P]
 ```
 
-Downloads a [server-side report](reports-and-tag-lists.md#reports).
+Downloads a [server-side report](reports-and-smart-lists.md#reports).
 
 | Option | What it does |
 |---|---|
@@ -189,8 +189,8 @@ Downloads a [server-side report](reports-and-tag-lists.md#reports).
 | `-o`, `--output` | File to write. Without it, `<ENDPOINT>__<time>.<format>` in the current folder. |
 | `--columns` | Comma-separated columns. |
 | `-f`, `--filter`, `--sort` | As for `pull`. |
-| `--tag-list` | A [tag list](reports-and-tag-lists.md#a-whole-list-as-a-report)'s ID: one row per entry, in list order. Use the list's license, and no `--filter` or `--sort`. If any entry doesn't match exactly one row, prints a table of them and exits 1. |
-| `--url` | Print a report URL containing the secret key instead of downloading. See [the warning](reports-and-tag-lists.md#report-urls-for-spreadsheets). |
+| `--smart-list` | A [Smart List](reports-and-smart-lists.md#a-whole-list-as-a-report)'s ID: one row per entry, in list order. Use the list's license, and no `--filter` or `--sort`. If any entry doesn't match exactly one row, prints a table of them and exits 1. |
+| `--url` | Print a report URL containing the secret key instead of downloading. See [the warning](reports-and-smart-lists.md#report-urls-for-spreadsheets). |
 
 With `--format googleSheets`, it prints the new sheet's URL.
 
@@ -198,7 +198,7 @@ With `--format googleSheets`, it prints the new sheet's URL.
 t3api report ITEMS_REPORT -l LIC-00001 -o items.xlsx
 t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 -l LIC-00002 --columns label,quantity,locationName -o packages.csv
 t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --url
-t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --tag-list "$LIST_ID" -o room-a.xlsx
+t3api report ACTIVE_PACKAGES_REPORT -l LIC-00001 --smart-list "$LIST_ID" -o room-a.xlsx
 ```
 
 ### inspect
@@ -210,26 +210,27 @@ t3api inspect FILE
 Opens a JSON, JSON Lines or CSV file in the [inspector](local-data.md#the-inspector).
 Needs the `[tui]` extra.
 
-## Tag lists
+## Smart Lists
 
 ```bash
-t3api tag-lists list [-l LIC] [-p P]
-t3api tag-lists create FILE --column COL [--name N] [--endpoint E] [-l LIC] [--shared] [-p P]
-t3api tag-lists resolve LIST_ID [--endpoint E] [-o FILE] [-p P]
+t3api smart-lists list [-l LIC] [-p P]
+t3api smart-lists create FILE --column COL [--name N] [--endpoint E] [-l LIC] [--shared] [-p P]
+t3api smart-lists resolve LIST_ID [--endpoint E] [-o FILE] [-p P]
 ```
 
 | Command | What it does |
 |---|---|
-| `tag-lists list` | Your tag lists with their ID, name, license, endpoint, entry count and scanned count. |
-| `tag-lists create` | Creates a list from one column (`--column` / `-c`) of a CSV or TSV file. `--name` defaults to the file name. `--endpoint` / `-e` sets the collection it resolves against by default. `--shared` makes it visible to everyone with access to the license. Prints the new list's ID on stdout. |
-| `tag-lists resolve` | Resolves a list to its objects and writes them like `pull` does (`-o` picks CSV, JSON or JSON Lines). `--endpoint` / `-e` resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1. `report --tag-list` gets a whole list as a spreadsheet in one request instead. |
+| `smart-lists list` | Your Smart Lists with their ID, name, license, endpoint, entry count and scanned count. |
+| `smart-lists create` | Creates a list from one column (`--column` / `-c`) of a CSV or TSV file. `--name` defaults to the file name. `--endpoint` / `-e` sets the collection it resolves against by default. `--shared` makes it visible to everyone with access to the license. Prints the new list's ID on stdout. |
+| `smart-lists resolve` | Resolves a list to its objects and writes them like `pull` does (`-o` picks CSV, JSON or JSON Lines). `--endpoint` / `-e` resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1. `report --smart-list` gets a whole list as a spreadsheet in one request instead. |
 
 ```bash
-LIST_ID=$(t3api tag-lists create labels.csv -c label -e METRC_ACTIVE_PACKAGES --name "Room A")
-t3api tag-lists resolve "$LIST_ID" -o room-a.csv
+LIST_ID=$(t3api smart-lists create labels.csv -c label -e METRC_ACTIVE_PACKAGES --name "Room A")
+t3api smart-lists resolve "$LIST_ID" -o room-a.csv
 ```
 
-See [Tag lists](reports-and-tag-lists.md#tag-lists).
+The 2.2 names `t3api tag-lists` and `report --tag-list` still work, but print
+a deprecation warning. See [Smart Lists](reports-and-smart-lists.md#smart-lists).
 
 ## The spec
 

@@ -1,5 +1,5 @@
 site_name: t3api-utils
-site_description: Secret-key auth, collection loading, reports and tag lists for the T3 API
+site_description: Secret-key auth, collection loading, reports and Smart Lists for the T3 API
 site_url: https://classvsoftware.github.io/t3api-python-utils/
 repo_url: https://github.com/classvsoftware/t3api-python-utils
 repo_name: classvsoftware/t3api-python-utils
@@ -72,7 +72,7 @@ nav:
       - Endpoints and the spec: guide/endpoints-and-spec.md
       - Collections: guide/collections.md
       - Writes: guide/writes.md
-      - Reports and tag lists: guide/reports-and-tag-lists.md
+      - Reports and Smart Lists: guide/reports-and-smart-lists.md
       - Local data: guide/local-data.md
       - Prompts and pickers: guide/prompts.md
       - The t3api command: guide/cli.md
@@ -83,7 +83,7 @@ nav:
       - connect() and auth: reference/auth.md
       - Writes: reference/writes.md
       - Reports: reference/reports.md
-      - Tag lists: reference/tag-lists.md
+      - Smart Lists: reference/smart-lists.md
       - Local data: reference/local.md
       - Prompts: reference/prompts.md
       - Errors: reference/errors.md

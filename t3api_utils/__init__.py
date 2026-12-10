@@ -1,4 +1,4 @@
-"""t3api-utils: secret-key auth, collections, reports and tag lists for the T3 API.
+"""t3api-utils: secret-key auth, collections, reports and Smart Lists for the T3 API.
 
 ```python
 import t3api_utils as t3
@@ -16,8 +16,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from importlib import metadata
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from t3api_utils import _deprecation
 from t3api_utils.auth.credentials import BearerAuth, SecretKeyAuth
 from t3api_utils.auth.resolve import connect
 from t3api_utils.client import T3Client
@@ -30,9 +31,9 @@ from t3api_utils.errors import (
     NotInteractive,
     RateLimited,
     ServerError,
+    SmartListResolveError,
     SpecError,
     T3Error,
-    TagListResolveError,
     UnknownEndpoint,
     UnknownLicense,
     ValidationError,
@@ -40,14 +41,23 @@ from t3api_utils.errors import (
 from t3api_utils.local import Row, filter_rows, flatten, read_rows, to_csv, to_json
 from t3api_utils.pickers import choose, pick_file
 from t3api_utils.prompts import ask, confirm
+from t3api_utils.smart_lists import SmartList
 from t3api_utils.spec.registry import Endpoint
-from t3api_utils.tag_lists import TagList
 from t3api_utils.writes import BulkResult, RowResult, WriteResult
 
 try:
     __version__ = metadata.version("t3api-utils")
 except metadata.PackageNotFoundError:  # pragma: no cover - only in odd installs
     __version__ = "0+unknown"
+
+if TYPE_CHECKING:
+    TagList = SmartList
+    TagListResolveError = SmartListResolveError
+
+_RENAMED = {
+    "TagList": ("t3api_utils.SmartList", SmartList),
+    "TagListResolveError": ("t3api_utils.SmartListResolveError", SmartListResolveError),
+}
 
 TUI_HINT = "t3.inspect() needs Textual. Install it with: pip install 't3api-utils[tui]'"
 
@@ -66,6 +76,10 @@ def inspect(rows: Sequence[Mapping[str, Any]], *, title: str = "rows") -> None:
     inspector.run(rows, title=title)
 
 
+def __getattr__(name: str) -> Any:
+    return _deprecation.renamed_attribute(__name__, name, _RENAMED)
+
+
 __all__ = [
     "APIError",
     "AuthError",
@@ -81,11 +95,11 @@ __all__ = [
     "RowResult",
     "SecretKeyAuth",
     "ServerError",
+    "SmartList",
+    "SmartListResolveError",
     "SpecError",
     "T3Client",
     "T3Error",
-    "TagList",
-    "TagListResolveError",
     "UnknownEndpoint",
     "UnknownLicense",
     "ValidationError",

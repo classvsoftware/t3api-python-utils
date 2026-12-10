@@ -24,7 +24,7 @@ client.get("/v2/items/{object_id}", object_id=12345, license="LIC-00001")
 client.get("/v2/items/12345", license="LIC-00001")
 ```
 
-Path parameters such as `{object_id}` or `{tag_list_id}` are keyword arguments.
+Path parameters such as `{object_id}` or `{public_id}` are keyword arguments.
 Query parameters the library doesn't name itself go in `params=`.
 
 **One ID can name several operations.** `METRC_ACTIVE_ITEMS` is both
@@ -36,7 +36,7 @@ report.
 **Writes take an ID or a path.** Most routes that write to Metrc have endpoint
 IDs, so `client.post("METRC_DISCONTINUE_ITEM", ...)` and
 `client.post("/v2/items/discontinue", ...)` are the same call. Writes that
-don't go to Metrc, such as `/v2/tag-lists`, have no ID, so name them by path.
+don't go to Metrc, such as `/v2/smart-lists`, have no ID, so name them by path.
 
 ## Finding endpoints
 
@@ -141,7 +141,7 @@ The common collection parameters have Python names:
 `client.request()` is the general form behind `get()`, `post()` and the rest:
 
 ```python
-client.request("GET", "/v2/tag-lists/{tag_list_id}/entries", tag_list_id="abc123")
+client.request("GET", "/v2/saved-reports/{public_id}/schedule", public_id="abc123")
 client.request("GET", "/v2/saved-reports", params={"pageSize": 50})
 ```
 

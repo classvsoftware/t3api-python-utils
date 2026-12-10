@@ -56,7 +56,7 @@ t3.filter_rows(items, [{"name": "Blue Dream Flower"}, {"name": "Gelato Pre-Roll"
 
 Matching happens on your machine, after loading the whole collection. For a
 long list of tag labels, a server-side
-[tag list](reports-and-tag-lists.md#tag-lists) avoids loading everything
+[Smart List](reports-and-smart-lists.md#smart-lists) avoids loading everything
 first.
 
 `filter_rows()` never prompts. For an interactive script, ask for the file

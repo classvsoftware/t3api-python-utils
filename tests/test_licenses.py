@@ -45,8 +45,8 @@ def api(router: Router) -> Router:
     router.add("POST", DISCONTINUE, json={"message": "Dry run"})
     router.add("GET", MANIFEST, content=b"%PDF", headers={"content-type": "application/pdf"})
     router.add("GET", "/v2/items/report", content=b"a,b\n", headers={"content-type": "text/csv"})
-    router.add("GET", "/v2/tag-lists", handler=cursor_paginated([]))
-    router.add("POST", "/v2/tag-lists", json={"id": "tl-1", "name": "x"})
+    router.add("GET", "/v2/smart-lists", handler=cursor_paginated([]))
+    router.add("POST", "/v2/smart-lists", json={"id": "sl-1", "name": "x"})
     router.add("GET", "/v2/saved-reports", handler=paginated([]))
     return router
 
@@ -122,11 +122,11 @@ def test_unknown_license_on_report_and_report_url(prod: T3Client, api: Router) -
     assert data_calls(api) == []
 
 
-def test_unknown_license_on_tag_lists(prod: T3Client, api: Router) -> None:
+def test_unknown_license_on_smart_lists(prod: T3Client, api: Router) -> None:
     with pytest.raises(UnknownLicense):
-        prod.tag_lists.list(license="LIC-00002")
+        prod.smart_lists.list(license="LIC-00002")
     with pytest.raises(UnknownLicense):
-        prod.tag_lists.create("Batch", license="LIC-00002", handles=["A"])
+        prod.smart_lists.create("Batch", license="LIC-00002", handles=["A"])
     assert data_calls(api) == []
 
 
@@ -155,8 +155,8 @@ def test_known_licenses_pass(prod: T3Client, api: Router, tmp_path: Path) -> Non
     prod.download(MANIFEST, tmp_path / "m.pdf", license="LIC-00001", params={"manifestNumber": "1"})
     prod.report("ITEMS_REPORT", licenses=["LIC-00001", "LIC-00003"])
     assert "licenseNumber=LIC-00001" in prod.report_url("ITEMS_REPORT", licenses="LIC-00001")
-    prod.tag_lists.list(license="LIC-00001")
-    prod.tag_lists.create("Batch", license="LIC-00003")
+    prod.smart_lists.list(license="LIC-00001")
+    prod.smart_lists.create("Batch", license="LIC-00003")
     # One license list for the whole client.
     assert len(api.requests("GET", "/v2/licenses")) == 1
 

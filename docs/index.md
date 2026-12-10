@@ -4,7 +4,7 @@ A Python library and command-line tool for the
 [T3 API](https://api.trackandtrace.tools/v2/docs) (Track & Trace Tools), which
 serves Metrc cannabis-compliance data. It handles login and secret keys, loads
 whole collections, sends writes safely, downloads server-side reports and
-builds tag lists, so a script can go from `import` to data in three lines.
+builds Smart Lists, so a script can go from `import` to data in three lines.
 
 !!! note "2.0 is a rewrite"
     2.0 doesn't share an API with 1.x. If you have 1.x scripts, see
@@ -85,10 +85,10 @@ dicts exactly as the API returns them. See [Collections](guide/collections.md).
 `submit=True`. `client.bulk()` validates every row before sending any of them,
 and writes are never retried after a server error. See [Writes](guide/writes.md).
 
-**Server-side reports and tag lists.** `client.report()` downloads any report
-endpoint (83 today) as CSV, XLSX or JSON. `client.tag_lists` turns a column of
+**Server-side reports and Smart Lists.** `client.report()` downloads any report
+endpoint (83 today) as CSV, XLSX or JSON. `client.smart_lists` turns a column of
 tag labels into the packages they stand for. See
-[Reports and tag lists](guide/reports-and-tag-lists.md).
+[Reports and Smart Lists](guide/reports-and-smart-lists.md).
 
 **Local helpers.** Filter rows against a CSV, export to CSV or JSON, and browse
 rows in a terminal inspector. See [Local data](guide/local-data.md).

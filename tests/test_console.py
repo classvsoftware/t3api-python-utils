@@ -169,7 +169,7 @@ def test_table_house_style() -> None:
 
 
 def test_table_cells_are_plain_text() -> None:
-    table = _console.table("Tag lists")
+    table = _console.table("Smart Lists")
     table.add_column("#", justify="right")
     table.add_column("Name")
     table.add_row("1", "Room [A] [/b] [bold]c")

@@ -1,5 +1,62 @@
 # Changelog
 
+## 2.3.0
+
+Tag lists are now called Smart Lists. This release adds the Smart List names
+and keeps every 2.2 tag list name working as a deprecated alias, so 2.2 code
+runs unchanged. Each old name raises a `DeprecationWarning` that names its
+replacement. Python shows these only for code in `__main__` by default; run
+with `python -W default::DeprecationWarning` to see every use in a project.
+
+### Added
+
+- **`client.smart_lists`** (`t3api_utils.smart_lists.SmartLists`), with the
+  same methods as `client.tag_lists` had: `list()`, `get()`, `create()`,
+  `from_csv()`, `from_rows()`, `update()`, `add()`, `remove()`, `scan()`,
+  `entries()`, `resolve()` and `resolve_entries()`. It calls
+  `/v2/smart-lists` and returns `t3.SmartList` objects.
+- **`smart_list=` on `report()` and `report_url()`**, which sends
+  `smartListId`, and **`--smart-list` on `t3api report`**.
+- **`t3api smart-lists list`, `create` and `resolve`.**
+- **`t3.SmartListResolveError`**, raised when a Smart List doesn't resolve.
+  Its `code` is `SMART_LIST_UNRESOLVED_ENTRIES`, or
+  `TAG_LIST_UNRESOLVED_ENTRIES` when the call used an old name. A 422 with
+  either code becomes this error.
+- **`t3api_utils.smart_lists`**, the module behind `client.smart_lists`.
+
+### Deprecated
+
+These 2.2 names still work exactly as they did, and warn:
+
+| 2.2 name | Use instead |
+|---|---|
+| `client.tag_lists` | `client.smart_lists` |
+| `t3.TagList` | `t3.SmartList` |
+| `t3.TagListResolveError`, `t3api_utils.errors.TagListResolveError` | `t3.SmartListResolveError` |
+| `tag_list=` on `report()` and `report_url()` | `smart_list=` |
+| the `t3api_utils.tag_lists` module and every name in it | `t3api_utils.smart_lists` |
+| `t3api tag-lists list`, `create` and `resolve` | `t3api smart-lists ...` |
+| `t3api report --tag-list` | `t3api report --smart-list` |
+
+- `client.tag_lists` and `tag_list=` keep their 2.2 behavior in full:
+  `tag_list=` still sends `tagListId`, and resolve errors from either still
+  carry `TAG_LIST_UNRESOLVED_ENTRIES`.
+- `TagList` and `TagListResolveError` are the same classes as `SmartList` and
+  `SmartListResolveError`, so `isinstance()` checks and
+  `except t3.TagListResolveError` keep working.
+- Passing both `smart_list=` and `tag_list=` raises `ValueError`, and both
+  `--smart-list` and `--tag-list` is an error.
+- The old CLI names print a warning on stderr and are hidden from `--help`.
+- `TagList` and `TagListResolveError` are no longer in `t3api_utils.__all__`,
+  so `from t3api_utils import *` doesn't bring them in. Import them by name.
+
+### Changed
+
+- **The docs say Smart Lists.** The guide page moved from
+  `guide/reports-and-tag-lists/` to `guide/reports-and-smart-lists/`, and the
+  reference page from `reference/tag-lists/` to `reference/smart-lists/`. The
+  old URLs redirect to the new pages.
+
 ## 2.2.0
 
 For the T3 API's new tag list paging. Upgrade before using tag lists against

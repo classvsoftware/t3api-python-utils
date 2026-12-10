@@ -20,6 +20,6 @@ gets retried.
         - AuthError
         - NotFound
         - ValidationError
-        - TagListResolveError
+        - SmartListResolveError
         - RateLimited
         - ServerError

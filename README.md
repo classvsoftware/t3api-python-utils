@@ -3,7 +3,7 @@
 A Python library and `t3api` command for the [T3 API](https://api.trackandtrace.tools/v2/docs)
 (Track & Trace Tools), which serves Metrc cannabis-compliance data. It handles
 login and secret keys, loads whole collections, sends writes safely (dry run
-unless you say otherwise), downloads server-side reports and builds tag lists.
+unless you say otherwise), downloads server-side reports and builds Smart Lists.
 
 **Documentation: <https://classvsoftware.github.io/t3api-python-utils/>**
 
@@ -54,9 +54,9 @@ client.bulk("/v2/items/discontinue", rows=[{"id": i["id"]} for i in items], lice
 client.report("ITEMS_REPORT", licenses=["LIC-00001"], to="items.xlsx")
 
 # A column of tag labels to full package records
-tl = client.tag_lists.from_csv("labels.csv", column="label", license="LIC-00001",
-                               endpoint="METRC_ACTIVE_PACKAGES")
-packages = tl.resolve()
+sl = client.smart_lists.from_csv("labels.csv", column="label", license="LIC-00001",
+                                 endpoint="METRC_ACTIVE_PACKAGES")
+packages = sl.resolve()
 ```
 
 ## The t3api command

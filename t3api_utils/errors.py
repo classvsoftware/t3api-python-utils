@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx2
 
+from t3api_utils import _deprecation
 from t3api_utils._http import IDEMPOTENT_METHODS, PRE_SEND_ERRORS, redact_url
 
 __all__ = [
@@ -27,13 +28,14 @@ __all__ = [
     "AuthError",
     "NotFound",
     "ValidationError",
-    "TagListResolveError",
+    "SmartListResolveError",
     "RateLimited",
     "ServerError",
     "error_from_response",
 ]
 
 _MAX_BODY_TEXT = 500
+_UNRESOLVED_CODES = frozenset({"SMART_LIST_UNRESOLVED_ENTRIES", "TAG_LIST_UNRESOLVED_ENTRIES"})
 
 
 class T3Error(Exception):
@@ -186,21 +188,25 @@ class ValidationError(APIError):
     """400 or 422: the server rejected the request as invalid."""
 
 
-class TagListResolveError(ValidationError):
-    """A tag list didn't resolve: some handles matched zero or several objects.
+class SmartListResolveError(ValidationError):
+    """A Smart List didn't resolve: some handles matched zero or several objects.
 
     ``errors`` holds one dict per failing handle, with ``handle``, ``reason``
     (``NOT_FOUND`` or ``AMBIGUOUS``) and ``matchCount``. ``code`` is
-    ``TAG_LIST_UNRESOLVED_ENTRIES``.
+    ``SMART_LIST_UNRESOLVED_ENTRIES``, or ``TAG_LIST_UNRESOLVED_ENTRIES`` when
+    the call used a deprecated tag list name (``client.tag_lists`` or
+    ``tag_list=``).
 
     Two things raise it:
 
-    - ``client.tag_lists.resolve()``, once it has read every page. The
+    - ``client.smart_lists.resolve()``, once it has read every page. The
       server answers each page with a 200 and gives each entry a status, so
       ``status_code`` is 200, ``response`` is the last page's, and ``errors``
       lists every failing handle.
-    - A report with ``tag_list=`` (``tagListId``), which the server rejects
-      with a 422 listing the first 1,000 failing handles.
+    - A report with ``smart_list=`` (``smartListId``), which the server
+      rejects with a 422 listing the first 1,000 failing handles.
+
+    ``TagListResolveError`` is its deprecated 2.2 name, and still catches it.
     """
 
 
@@ -294,8 +300,8 @@ def error_from_response(
         hint = _auth_hint(status, code, credential_kind)
     elif status == 404:
         cls = NotFound
-    elif status == 422 and code == "TAG_LIST_UNRESOLVED_ENTRIES":
-        cls = TagListResolveError
+    elif status == 422 and code in _UNRESOLVED_CODES:
+        cls = SmartListResolveError
     elif status in (400, 422):
         cls = ValidationError
     elif status == 429:
@@ -306,3 +312,13 @@ def error_from_response(
     else:
         cls = APIError
     return cls(message, response=response, detail=detail, errors=errors, code=code, hint=hint)
+
+
+if TYPE_CHECKING:
+    TagListResolveError = SmartListResolveError
+
+_RENAMED = {"TagListResolveError": (f"{__name__}.SmartListResolveError", SmartListResolveError)}
+
+
+def __getattr__(name: str) -> Any:
+    return _deprecation.renamed_attribute(__name__, name, _RENAMED)

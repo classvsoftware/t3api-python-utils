@@ -15,7 +15,7 @@ sign in to Metrc for you, so a script holding the key never needs your Metrc
 password. The library never stores the password.
 
 Requests always send the secret key in the header. The one deliberate
-exception is [`client.report_url()`](reports-and-tag-lists.md#report-urls-for-spreadsheets),
+exception is [`client.report_url()`](reports-and-smart-lists.md#report-urls-for-spreadsheets),
 which puts it in a URL for spreadsheets to pull.
 
 There are three ways to get a key:

@@ -17,7 +17,7 @@ T3Error
     ├── AuthError        401, 403
     ├── NotFound         404
     ├── ValidationError  400, 422
-    │   └── TagListResolveError  tag-list handles that matched zero or several objects
+    │   └── SmartListResolveError  Smart List handles that matched zero or several objects
     ├── RateLimited      429, after retries
     └── ServerError      5xx
 ```
@@ -41,7 +41,7 @@ except t3.T3Error as exc:
 |---|---|
 | `status_code` | The HTTP status, e.g. `422`. |
 | `detail` | The server's explanation, from its error body. Falls back to the body text, truncated. |
-| `errors` | Per-item problems from the error body, if any (for example one per failing tag-list handle). |
+| `errors` | Per-item problems from the error body, if any (for example one per failing Smart List handle). |
 | `code` | The server's machine-readable error code, if any. |
 | `hint` | What to do about it, when the library knows (auth and rate-limit errors). |
 | `method`, `url` | The request, with any secret key in the URL masked. |
@@ -51,11 +51,12 @@ The message reads like
 `422 Unprocessable Entity from POST /v2/items/discontinue: <detail>`, with the
 hint on the next line when there is one.
 
-`TagListResolveError` is the one `APIError` that can follow successful
-responses. `client.tag_lists.resolve()` raises it after reading a list whose
+`SmartListResolveError` is the one `APIError` that can follow successful
+responses. `client.smart_lists.resolve()` raises it after reading a list whose
 pages all answered 200, so its `status_code` is 200, `response` is the last
-page's and the message is its `detail`. A report with `tag_list=` raises it
-from the server's 422.
+page's and the message is its `detail`. A report with `smart_list=` raises it
+from the server's 422. Its deprecated 2.2 name, `TagListResolveError`, still
+catches it.
 
 ```python
 import t3api_utils as t3

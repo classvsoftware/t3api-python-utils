@@ -1,7 +1,7 @@
 [project]
 name = "t3api-utils"
-version = "2.2.0"
-description = "Secret-key auth, collection loading, reports and tag lists for the T3 API"
+version = "2.3.0"
+description = "Secret-key auth, collection loading, reports and Smart Lists for the T3 API"
 authors = [{ name = "Matt Frisbie", email = "matt@classvsoftware.com" }]
 readme = "README.md"
 license = "GPL-3.0-only"
