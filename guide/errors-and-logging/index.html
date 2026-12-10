@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -484,14 +484,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../reports-and-tag-lists/" class="md-nav__link">
+      <a href="../reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -996,14 +996,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/tag-lists/" class="md-nav__link">
+      <a href="../../reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1324,7 +1324,7 @@ all of them can be imported from the top-level package.</p>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    ├── AuthError        401, 403
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    ├── NotFound         404
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    ├── ValidationError  400, 422
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    │   └── TagListResolveError  tag-list handles that matched zero or several objects
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    │   └── SmartListResolveError  Smart List handles that matched zero or several objects
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    ├── RateLimited      429, after retries
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    └── ServerError      5xx
 </code></pre></div>
@@ -1356,7 +1356,7 @@ request is sent, so fixing them never risks a duplicate write.</p>
 </tr>
 <tr>
 <td><code>errors</code></td>
-<td>Per-item problems from the error body, if any (for example one per failing tag-list handle).</td>
+<td>Per-item problems from the error body, if any (for example one per failing Smart List handle).</td>
 </tr>
 <tr>
 <td><code>code</code></td>
@@ -1379,11 +1379,12 @@ request is sent, so fixing them never risks a duplicate write.</p>
 <p>The message reads like
 <code>422 Unprocessable Entity from POST /v2/items/discontinue: &lt;detail&gt;</code>, with the
 hint on the next line when there is one.</p>
-<p><code>TagListResolveError</code> is the one <code>APIError</code> that can follow successful
-responses. <code>client.tag_lists.resolve()</code> raises it after reading a list whose
+<p><code>SmartListResolveError</code> is the one <code>APIError</code> that can follow successful
+responses. <code>client.smart_lists.resolve()</code> raises it after reading a list whose
 pages all answered 200, so its <code>status_code</code> is 200, <code>response</code> is the last
-page's and the message is its <code>detail</code>. A report with <code>tag_list=</code> raises it
-from the server's 422.</p>
+page's and the message is its <code>detail</code>. A report with <code>smart_list=</code> raises it
+from the server's 422. Its deprecated 2.2 name, <code>TagListResolveError</code>, still
+catches it.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">t3api_utils</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">t3</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">try</span><span class="p">:</span>

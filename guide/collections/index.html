@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -647,14 +647,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../reports-and-tag-lists/" class="md-nav__link">
+      <a href="../reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -985,14 +985,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/tag-lists/" class="md-nav__link">
+      <a href="../../reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1414,7 +1414,7 @@ moments. If rows are added or removed mid-load, a row can shift from one page
 to the next and be read twice. <code>collect()</code> drops any row whose <code>id</code> it has
 already seen and logs how many it dropped. A row that shifts the other way,
 into a page that was already read, can't be recovered. If you need an exact
-snapshot, load at a quiet time or use a <a href="../reports-and-tag-lists/#reports">report</a>.</p>
+snapshot, load at a quiet time or use a <a href="../reports-and-smart-lists/#reports">report</a>.</p>
 <h2 id="several-licenses">Several licenses<a class="headerlink" href="#several-licenses" title="Permanent link">&para;</a></h2>
 <p>Pass a list to load each license in turn and join the results:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">licenses</span> <span class="o">=</span> <span class="p">[</span><span class="n">lic</span><span class="p">[</span><span class="s2">"licenseNumber"</span><span class="p">]</span> <span class="k">for</span> <span class="n">lic</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">licenses</span><span class="p">()]</span>

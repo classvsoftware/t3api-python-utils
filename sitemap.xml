@@ -2,86 +2,86 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/getting-started/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/migration/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/authentication/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/cli/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/collections/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/endpoints-and-spec/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/errors-and-logging/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/local-data/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/prompts/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
-         <loc>https://classvsoftware.github.io/t3api-python-utils/guide/reports-and-tag-lists/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <loc>https://classvsoftware.github.io/t3api-python-utils/guide/reports-and-smart-lists/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/guide/writes/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/auth/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/client/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/errors/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/local/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/prompts/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/reports/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://classvsoftware.github.io/t3api-python-utils/reference/smart-lists/</loc>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/spec/</loc>
-         <lastmod>2026-12-02</lastmod>
-    </url>
-    <url>
-         <loc>https://classvsoftware.github.io/t3api-python-utils/reference/tag-lists/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
     <url>
          <loc>https://classvsoftware.github.io/t3api-python-utils/reference/writes/</loc>
-         <lastmod>2026-12-02</lastmod>
+         <lastmod>2026-12-10</lastmod>
     </url>
 </urlset>

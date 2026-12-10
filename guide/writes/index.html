@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -16,7 +16,7 @@
         <link rel="prev" href="../collections/">
       
       
-        <link rel="next" href="../reports-and-tag-lists/">
+        <link rel="next" href="../reports-and-smart-lists/">
       
       
         
@@ -708,14 +708,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../reports-and-tag-lists/" class="md-nav__link">
+      <a href="../reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -1046,14 +1046,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/tag-lists/" class="md-nav__link">
+      <a href="../../reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1428,7 +1428,7 @@ in the spec:</p>
 <td>Sent to Metrc.</td>
 </tr>
 <tr>
-<td><code>immediate_write</code> (28 routes: auth, tag lists, label layouts, saved reports, support tickets, photo uploads)</td>
+<td><code>immediate_write</code> (28 routes: auth, Smart Lists, label layouts, saved reports, support tickets, photo uploads)</td>
 <td>Takes effect immediately.</td>
 <td>Raises <code>ValueError</code>: the route has no dry run.</td>
 </tr>
@@ -1528,7 +1528,7 @@ them in a list for routes that take one.</p>
 </tr>
 <tr>
 <td><code>**path_params</code></td>
-<td>Path parameters such as <code>tag_list_id=</code>.</td>
+<td>Path parameters such as <code>public_id=</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -1845,18 +1845,17 @@ you've confirmed went through) and run it again. <code>RowResult.error</code> ho
 <p>Immediate routes have no dry run, so <code>bulk()</code> can't validate first. It refuses
 to run unless you pass <code>confirm=True</code>, or <code>submit="ask"</code> to have a person
 confirm in the terminal:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">tl</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">tag_lists</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s2">"Room A"</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="n">lic</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">sl</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">smart_lists</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="s2">"Room A"</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="n">lic</span><span class="p">)</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"1A4000000000000000000001"</span><span class="p">,</span> <span class="s2">"1A4000000000000000000002"</span><span class="p">]</span>
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
 <a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="n">client</span><span class="o">.</span><span class="n">bulk</span><span class="p">(</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="s2">"/v2/tag-lists/</span><span class="si">{tag_list_id}</span><span class="s2">/entries"</span><span class="p">,</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="sa">f</span><span class="s2">"/v2/smart-lists/</span><span class="si">{</span><span class="n">sl</span><span class="o">.</span><span class="n">id</span><span class="si">}</span><span class="s2">/entries"</span><span class="p">,</span>
 <a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="n">rows</span><span class="o">=</span><span class="p">[{</span><span class="s2">"entries"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"handle"</span><span class="p">:</span> <span class="n">label</span><span class="p">}]}</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">],</span>
 <a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>    <span class="n">method</span><span class="o">=</span><span class="s2">"POST"</span><span class="p">,</span>
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>    <span class="n">tag_list_id</span><span class="o">=</span><span class="n">tl</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>    <span class="n">confirm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="p">)</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>    <span class="n">confirm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="p">)</span>
 </code></pre></div>
-<p>(For tag lists, <code>client.tag_lists</code> is simpler; this only shows the shape.)
+<p>(For Smart Lists, <code>client.smart_lists</code> is simpler; this only shows the shape.)
 <code>method=</code> picks the operation when a path has several write methods.</p>
 <h2 id="a-complete-script">A complete script<a class="headerlink" href="#a-complete-script" title="Permanent link">&para;</a></h2>
 <p>This is <code>scripts/discontinue-items.py</code> from the repository. It discontinues
@@ -1949,13 +1948,13 @@ doesn't match an active item.</p>
         
         
           
-          <a href="../reports-and-tag-lists/" class="md-footer__link md-footer__link--next" aria-label="Next: Reports and tag lists">
+          <a href="../reports-and-smart-lists/" class="md-footer__link md-footer__link--next" aria-label="Next: Reports and Smart Lists">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Reports and tag lists
+                Reports and Smart Lists
               </div>
             </div>
             <div class="md-footer__button md-icon">

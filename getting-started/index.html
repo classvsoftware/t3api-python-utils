@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -472,10 +472,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#12-tag-lists" class="md-nav__link">
+  <a href="#12-smart-lists" class="md-nav__link">
     <span class="md-ellipsis">
       
-        12. Tag lists
+        12. Smart Lists
       
     </span>
   </a>
@@ -705,14 +705,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../guide/reports-and-tag-lists/" class="md-nav__link">
+      <a href="../guide/reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -1043,14 +1043,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../reference/tag-lists/" class="md-nav__link">
+      <a href="../reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1331,10 +1331,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#12-tag-lists" class="md-nav__link">
+  <a href="#12-smart-lists" class="md-nav__link">
     <span class="md-ellipsis">
       
-        12. Tag lists
+        12. Smart Lists
       
     </span>
   </a>
@@ -1408,7 +1408,7 @@
 <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
 <p>This page walks through the whole library in the order you'd use it: log in,
 connect, pick a license, load data, look at it, write it back, and use the
-server's reports and tag lists. Each step links to a guide page with the
+server's reports and Smart Lists. Each step links to a guide page with the
 details.</p>
 <p>The examples use <code>LIC-00001</code> as the license number. Use one of yours.</p>
 <h2 id="1-run-scripts-with-uv">1. Run scripts with uv<a class="headerlink" href="#1-run-scripts-with-uv" title="Permanent link">&para;</a></h2>
@@ -1610,7 +1610,7 @@ in <code>.detail</code>.</p>
 <p>Most Metrc write routes take a list of objects, even for one, so their <code>json=</code>
 is <code>[{...}]</code>. <code>/v2/items/discontinue</code> is one of the few that take a single
 object.</p>
-<p>A few T3 routes, such as tag lists and secret keys, act immediately and have
+<p>A few T3 routes, such as Smart Lists and secret keys, act immediately and have
 no dry run. Passing <code>submit=</code> to one of them raises <code>ValueError</code>, so you can't
 mistake one for the other. More in <a href="../guide/writes/">Writes</a>.</p>
 <h2 id="10-write-many-rows">10. Write many rows<a class="headerlink" href="#10-write-many-rows" title="Permanent link">&para;</a></h2>
@@ -1648,29 +1648,29 @@ all you want is a spreadsheet:</p>
 <a id="__codelineno-24-8" name="__codelineno-24-8" href="#__codelineno-24-8"></a><span class="p">)</span>
 </code></pre></div>
 <p>List every report with <code>t3api endpoints --kind report</code>. More in
-<a href="../guide/reports-and-tag-lists/#reports">Reports and tag lists</a>.</p>
-<h2 id="12-tag-lists">12. Tag lists<a class="headerlink" href="#12-tag-lists" title="Permanent link">&para;</a></h2>
-<p>A tag list is a list of handles (usually package tag labels) kept on the
+<a href="../guide/reports-and-smart-lists/#reports">Reports and Smart Lists</a>.</p>
+<h2 id="12-smart-lists">12. Smart Lists<a class="headerlink" href="#12-smart-lists" title="Permanent link">&para;</a></h2>
+<p>A Smart List is a list of handles (usually package tag labels) kept on the
 server. T3 resolves it to the objects those handles stand for. It's the
 quickest way to go from a column of scanned labels to full package records:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="n">tl</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">tag_lists</span><span class="o">.</span><span class="n">from_csv</span><span class="p">(</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="n">sl</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">smart_lists</span><span class="o">.</span><span class="n">from_csv</span><span class="p">(</span>
 <a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>    <span class="s2">"labels.csv"</span><span class="p">,</span>
 <a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>    <span class="n">column</span><span class="o">=</span><span class="s2">"label"</span><span class="p">,</span>
 <a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a>    <span class="n">license</span><span class="o">=</span><span class="n">lic</span><span class="p">,</span>
 <a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>    <span class="n">endpoint</span><span class="o">=</span><span class="s2">"METRC_ACTIVE_PACKAGES"</span><span class="p">,</span>
 <a id="__codelineno-25-6" name="__codelineno-25-6" href="#__codelineno-25-6"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"Room A"</span><span class="p">,</span>
 <a id="__codelineno-25-7" name="__codelineno-25-7" href="#__codelineno-25-7"></a><span class="p">)</span>
-<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="n">packages</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<a id="__codelineno-25-8" name="__codelineno-25-8" href="#__codelineno-25-8"></a><span class="n">packages</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
 </code></pre></div>
 <p>Resolving is all or nothing. If any label matches no package, or more than one,
-<code>resolve()</code> raises <code>t3.TagListResolveError</code> listing each problem handle:</p>
+<code>resolve()</code> raises <code>t3.SmartListResolveError</code> listing each problem handle:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="k">try</span><span class="p">:</span>
-<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>    <span class="n">packages</span> <span class="o">=</span> <span class="n">tl</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">TagListResolveError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>    <span class="n">packages</span> <span class="o">=</span> <span class="n">sl</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="k">except</span> <span class="n">t3</span><span class="o">.</span><span class="n">SmartListResolveError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
 <a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>    <span class="k">for</span> <span class="n">problem</span> <span class="ow">in</span> <span class="n">exc</span><span class="o">.</span><span class="n">errors</span><span class="p">:</span>
 <a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">problem</span><span class="p">[</span><span class="s2">"handle"</span><span class="p">],</span> <span class="n">problem</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">])</span>
 </code></pre></div>
-<p>More in <a href="../guide/reports-and-tag-lists/#tag-lists">Reports and tag lists</a>.</p>
+<p>More in <a href="../guide/reports-and-smart-lists/#smart-lists">Reports and Smart Lists</a>.</p>
 <h2 id="13-see-the-http-traffic">13. See the HTTP traffic<a class="headerlink" href="#13-see-the-http-traffic" title="Permanent link">&para;</a></h2>
 <p>To see every request and response, set <code>T3_LOG_HTTP</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="nv">T3_LOG_HTTP</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>my_script.py
@@ -1684,8 +1684,8 @@ quickest way to go from a column of scanned labels to full package records:</p>
 <a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>t3api<span class="w"> </span>pull<span class="w"> </span>METRC_ACTIVE_PACKAGES<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>-o<span class="w"> </span>packages.csv
 <a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a>t3api<span class="w"> </span>pull<span class="w"> </span>METRC_ACTIVE_ITEMS<span class="w"> </span>--filter<span class="w"> </span>name__contains:flower<span class="w"> </span>--inspect
 <a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a>t3api<span class="w"> </span>report<span class="w"> </span>ITEMS_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>-o<span class="w"> </span>items.xlsx
-<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>create<span class="w"> </span>labels.csv<span class="w"> </span>--column<span class="w"> </span>label<span class="w"> </span>--endpoint<span class="w"> </span>METRC_ACTIVE_PACKAGES
-<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>resolve<span class="w"> </span>&lt;list-id&gt;<span class="w"> </span>-o<span class="w"> </span>room-a.csv
+<a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a>t3api<span class="w"> </span>smart-lists<span class="w"> </span>create<span class="w"> </span>labels.csv<span class="w"> </span>--column<span class="w"> </span>label<span class="w"> </span>--endpoint<span class="w"> </span>METRC_ACTIVE_PACKAGES
+<a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a>t3api<span class="w"> </span>smart-lists<span class="w"> </span>resolve<span class="w"> </span>&lt;list-id&gt;<span class="w"> </span>-o<span class="w"> </span>room-a.csv
 </code></pre></div>
 <p>Every command is listed in <a href="../guide/cli/">The t3api command</a>.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>

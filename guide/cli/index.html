@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -484,14 +484,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../reports-and-tag-lists/" class="md-nav__link">
+      <a href="../reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -783,10 +783,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#tag-lists" class="md-nav__link">
+  <a href="#smart-lists" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Tag lists
+        Smart Lists
       
     </span>
   </a>
@@ -1046,14 +1046,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/tag-lists/" class="md-nav__link">
+      <a href="../../reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1368,10 +1368,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#tag-lists" class="md-nav__link">
+  <a href="#smart-lists" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Tag lists
+        Smart Lists
       
     </span>
   </a>
@@ -1457,7 +1457,7 @@ profiles, secret keys, and the common data tasks, without writing Python.</p>
   library's progress logs, <code>--version</code> prints the version, and <code>--sandbox</code>
   uses the <a href="../authentication/#sandbox">Metrc sandbox</a>.</li>
 <li><strong>Sandbox.</strong> <code>t3api --sandbox COMMAND</code> (or <code>T3_SANDBOX=1</code>) runs <code>whoami</code>,
-  <code>pull</code>, <code>report</code> and the <code>tag-lists</code> commands against the Metrc sandbox.
+  <code>pull</code>, <code>report</code> and the <code>smart-lists</code> commands against the Metrc sandbox.
   The profile's default license is ignored there, so pass <code>-l</code> with a sandbox
   license (or pick one when asked). <code>login</code>, <code>logout</code>, <code>keys</code> and <code>license</code>
   manage the credential and the profile, and always use the real account.</li>
@@ -1600,9 +1600,9 @@ or opens it in the inspector.</p>
 <a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>t3api<span class="w"> </span>pull<span class="w"> </span>--inspect
 </code></pre></div>
 <h3 id="report">report<a class="headerlink" href="#report" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>t3api<span class="w"> </span>report<span class="w"> </span>ENDPOINT<span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>F<span class="o">]</span><span class="w"> </span><span class="o">[</span>-o<span class="w"> </span>FILE<span class="o">]</span><span class="w"> </span><span class="o">[</span>--columns<span class="w"> </span>C<span class="o">]</span><span class="w"> </span><span class="o">[</span>-f<span class="w"> </span>FILTER<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--sort<span class="w"> </span>S<span class="o">]</span><span class="w"> </span><span class="o">[</span>--tag-list<span class="w"> </span>ID<span class="o">]</span><span class="w"> </span><span class="o">[</span>--url<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>t3api<span class="w"> </span>report<span class="w"> </span>ENDPOINT<span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--format<span class="w"> </span>F<span class="o">]</span><span class="w"> </span><span class="o">[</span>-o<span class="w"> </span>FILE<span class="o">]</span><span class="w"> </span><span class="o">[</span>--columns<span class="w"> </span>C<span class="o">]</span><span class="w"> </span><span class="o">[</span>-f<span class="w"> </span>FILTER<span class="o">]</span>...<span class="w"> </span><span class="o">[</span>--sort<span class="w"> </span>S<span class="o">]</span><span class="w"> </span><span class="o">[</span>--smart-list<span class="w"> </span>ID<span class="o">]</span><span class="w"> </span><span class="o">[</span>--url<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
 </code></pre></div>
-<p>Downloads a <a href="../reports-and-tag-lists/#reports">server-side report</a>.</p>
+<p>Downloads a <a href="../reports-and-smart-lists/#reports">server-side report</a>.</p>
 <table>
 <thead>
 <tr>
@@ -1636,12 +1636,12 @@ or opens it in the inspector.</p>
 <td>As for <code>pull</code>.</td>
 </tr>
 <tr>
-<td><code>--tag-list</code></td>
-<td>A <a href="../reports-and-tag-lists/#a-whole-list-as-a-report">tag list</a>'s ID: one row per entry, in list order. Use the list's license, and no <code>--filter</code> or <code>--sort</code>. If any entry doesn't match exactly one row, prints a table of them and exits 1.</td>
+<td><code>--smart-list</code></td>
+<td>A <a href="../reports-and-smart-lists/#a-whole-list-as-a-report">Smart List</a>'s ID: one row per entry, in list order. Use the list's license, and no <code>--filter</code> or <code>--sort</code>. If any entry doesn't match exactly one row, prints a table of them and exits 1.</td>
 </tr>
 <tr>
 <td><code>--url</code></td>
-<td>Print a report URL containing the secret key instead of downloading. See <a href="../reports-and-tag-lists/#report-urls-for-spreadsheets">the warning</a>.</td>
+<td>Print a report URL containing the secret key instead of downloading. See <a href="../reports-and-smart-lists/#report-urls-for-spreadsheets">the warning</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -1649,17 +1649,17 @@ or opens it in the inspector.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>t3api<span class="w"> </span>report<span class="w"> </span>ITEMS_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>-o<span class="w"> </span>items.xlsx
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>-l<span class="w"> </span>LIC-00002<span class="w"> </span>--columns<span class="w"> </span>label,quantity,locationName<span class="w"> </span>-o<span class="w"> </span>packages.csv
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>--url
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>--tag-list<span class="w"> </span><span class="s2">"</span><span class="nv">$LIST_ID</span><span class="s2">"</span><span class="w"> </span>-o<span class="w"> </span>room-a.xlsx
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>t3api<span class="w"> </span>report<span class="w"> </span>ACTIVE_PACKAGES_REPORT<span class="w"> </span>-l<span class="w"> </span>LIC-00001<span class="w"> </span>--smart-list<span class="w"> </span><span class="s2">"</span><span class="nv">$LIST_ID</span><span class="s2">"</span><span class="w"> </span>-o<span class="w"> </span>room-a.xlsx
 </code></pre></div>
 <h3 id="inspect">inspect<a class="headerlink" href="#inspect" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>t3api<span class="w"> </span>inspect<span class="w"> </span>FILE
 </code></pre></div>
 <p>Opens a JSON, JSON Lines or CSV file in the <a href="../local-data/#the-inspector">inspector</a>.
 Needs the <code>[tui]</code> extra.</p>
-<h2 id="tag-lists">Tag lists<a class="headerlink" href="#tag-lists" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>create<span class="w"> </span>FILE<span class="w"> </span>--column<span class="w"> </span>COL<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--endpoint<span class="w"> </span>E<span class="o">]</span><span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span><span class="w"> </span><span class="o">[</span>--shared<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>resolve<span class="w"> </span>LIST_ID<span class="w"> </span><span class="o">[</span>--endpoint<span class="w"> </span>E<span class="o">]</span><span class="w"> </span><span class="o">[</span>-o<span class="w"> </span>FILE<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
+<h2 id="smart-lists">Smart Lists<a class="headerlink" href="#smart-lists" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>t3api<span class="w"> </span>smart-lists<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>t3api<span class="w"> </span>smart-lists<span class="w"> </span>create<span class="w"> </span>FILE<span class="w"> </span>--column<span class="w"> </span>COL<span class="w"> </span><span class="o">[</span>--name<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--endpoint<span class="w"> </span>E<span class="o">]</span><span class="w"> </span><span class="o">[</span>-l<span class="w"> </span>LIC<span class="o">]</span><span class="w"> </span><span class="o">[</span>--shared<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>t3api<span class="w"> </span>smart-lists<span class="w"> </span>resolve<span class="w"> </span>LIST_ID<span class="w"> </span><span class="o">[</span>--endpoint<span class="w"> </span>E<span class="o">]</span><span class="w"> </span><span class="o">[</span>-o<span class="w"> </span>FILE<span class="o">]</span><span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -1670,23 +1670,24 @@ Needs the <code>[tui]</code> extra.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>tag-lists list</code></td>
-<td>Your tag lists with their ID, name, license, endpoint, entry count and scanned count.</td>
+<td><code>smart-lists list</code></td>
+<td>Your Smart Lists with their ID, name, license, endpoint, entry count and scanned count.</td>
 </tr>
 <tr>
-<td><code>tag-lists create</code></td>
+<td><code>smart-lists create</code></td>
 <td>Creates a list from one column (<code>--column</code> / <code>-c</code>) of a CSV or TSV file. <code>--name</code> defaults to the file name. <code>--endpoint</code> / <code>-e</code> sets the collection it resolves against by default. <code>--shared</code> makes it visible to everyone with access to the license. Prints the new list's ID on stdout.</td>
 </tr>
 <tr>
-<td><code>tag-lists resolve</code></td>
-<td>Resolves a list to its objects and writes them like <code>pull</code> does (<code>-o</code> picks CSV, JSON or JSON Lines). <code>--endpoint</code> / <code>-e</code> resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1. <code>report --tag-list</code> gets a whole list as a spreadsheet in one request instead.</td>
+<td><code>smart-lists resolve</code></td>
+<td>Resolves a list to its objects and writes them like <code>pull</code> does (<code>-o</code> picks CSV, JSON or JSON Lines). <code>--endpoint</code> / <code>-e</code> resolves against a different collection. If any handle doesn't resolve, prints a table of them and exits 1. <code>report --smart-list</code> gets a whole list as a spreadsheet in one request instead.</td>
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nv">LIST_ID</span><span class="o">=</span><span class="k">$(</span>t3api<span class="w"> </span>tag-lists<span class="w"> </span>create<span class="w"> </span>labels.csv<span class="w"> </span>-c<span class="w"> </span>label<span class="w"> </span>-e<span class="w"> </span>METRC_ACTIVE_PACKAGES<span class="w"> </span>--name<span class="w"> </span><span class="s2">"Room A"</span><span class="k">)</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>t3api<span class="w"> </span>tag-lists<span class="w"> </span>resolve<span class="w"> </span><span class="s2">"</span><span class="nv">$LIST_ID</span><span class="s2">"</span><span class="w"> </span>-o<span class="w"> </span>room-a.csv
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nv">LIST_ID</span><span class="o">=</span><span class="k">$(</span>t3api<span class="w"> </span>smart-lists<span class="w"> </span>create<span class="w"> </span>labels.csv<span class="w"> </span>-c<span class="w"> </span>label<span class="w"> </span>-e<span class="w"> </span>METRC_ACTIVE_PACKAGES<span class="w"> </span>--name<span class="w"> </span><span class="s2">"Room A"</span><span class="k">)</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>t3api<span class="w"> </span>smart-lists<span class="w"> </span>resolve<span class="w"> </span><span class="s2">"</span><span class="nv">$LIST_ID</span><span class="s2">"</span><span class="w"> </span>-o<span class="w"> </span>room-a.csv
 </code></pre></div>
-<p>See <a href="../reports-and-tag-lists/#tag-lists">Tag lists</a>.</p>
+<p>The 2.2 names <code>t3api tag-lists</code> and <code>report --tag-list</code> still work, but print
+a deprecation warning. See <a href="../reports-and-smart-lists/#smart-lists">Smart Lists</a>.</p>
 <h2 id="the-spec">The spec<a class="headerlink" href="#the-spec" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>t3api<span class="w"> </span>spec<span class="w"> </span>info<span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>
 <a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>t3api<span class="w"> </span>spec<span class="w"> </span>refresh<span class="w"> </span><span class="o">[</span>-p<span class="w"> </span>P<span class="o">]</span>

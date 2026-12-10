@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -482,14 +482,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../guide/reports-and-tag-lists/" class="md-nav__link">
+      <a href="../guide/reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -933,14 +933,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../reference/tag-lists/" class="md-nav__link">
+      <a href="../reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1209,7 +1209,7 @@ so pin <code>t3api-utils&lt;2</code> if you need to keep a 1.x script running un
   server error. 1.x could send the same failed POST three times.</li>
 <li><strong>No DuckDB or pyarrow.</strong> Export to CSV or JSON. (DuckDB caused install
   problems on Windows.)</li>
-<li><strong>Server-side reports and tag lists</strong> are first-class.</li>
+<li><strong>Server-side reports and Smart Lists</strong> are first-class.</li>
 <li><strong>A <code>t3api</code> command</strong> replaces the numbered interactive menu and the
   tutorial script.</li>
 </ul>
@@ -1250,7 +1250,7 @@ so pin <code>t3api-utils&lt;2</code> if you need to keep a 1.x script running un
 </tr>
 <tr>
 <td><code>?secretKey=</code> query transport</td>
-<td>Header only for requests; <a href="../guide/reports-and-tag-lists/#report-urls-for-spreadsheets"><code>client.report_url()</code></a> for spreadsheet URLs</td>
+<td>Header only for requests; <a href="../guide/reports-and-smart-lists/#report-urls-for-spreadsheets"><code>client.report_url()</code></a> for spreadsheet URLs</td>
 </tr>
 <tr>
 <td><code>.t3.env</code>, <code>ConfigManager</code>, 37 <code>EnvKeys</code></td>
@@ -1294,7 +1294,7 @@ so pin <code>t3api-utils&lt;2</code> if you need to keep a 1.x script running un
 </tr>
 <tr>
 <td><code>match_collection_from_csv</code></td>
-<td><a href="../guide/reports-and-tag-lists/#tag-lists"><code>client.tag_lists</code></a>, <a href="../guide/local-data/#filtering-against-a-csv"><code>t3.filter_rows()</code></a></td>
+<td><a href="../guide/reports-and-smart-lists/#smart-lists"><code>client.smart_lists</code></a>, <a href="../guide/local-data/#filtering-against-a-csv"><code>t3.filter_rows()</code></a></td>
 </tr>
 <tr>
 <td><code>save_collection_to_*</code>, <code>save_dicts_to_*</code></td>

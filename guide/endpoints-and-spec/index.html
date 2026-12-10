@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -608,14 +608,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../reports-and-tag-lists/" class="md-nav__link">
+      <a href="../reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -946,14 +946,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../reference/tag-lists/" class="md-nav__link">
+      <a href="../../reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1225,7 +1225,7 @@ of two forms:</p>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">client</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v2/items/</span><span class="si">{object_id}</span><span class="s2">"</span><span class="p">,</span> <span class="n">object_id</span><span class="o">=</span><span class="mi">12345</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="s2">"LIC-00001"</span><span class="p">)</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">client</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v2/items/12345"</span><span class="p">,</span> <span class="n">license</span><span class="o">=</span><span class="s2">"LIC-00001"</span><span class="p">)</span>
 </code></pre></div>
-<p>Path parameters such as <code>{object_id}</code> or <code>{tag_list_id}</code> are keyword arguments.
+<p>Path parameters such as <code>{object_id}</code> or <code>{public_id}</code> are keyword arguments.
 Query parameters the library doesn't name itself go in <code>params=</code>.</p>
 <p><strong>One ID can name several operations.</strong> <code>METRC_ACTIVE_ITEMS</code> is both
 <code>GET /v2/items</code> (the collection) and <code>GET /v2/items/{object_id}</code> (one item).
@@ -1235,7 +1235,7 @@ report.</p>
 <p><strong>Writes take an ID or a path.</strong> Most routes that write to Metrc have endpoint
 IDs, so <code>client.post("METRC_DISCONTINUE_ITEM", ...)</code> and
 <code>client.post("/v2/items/discontinue", ...)</code> are the same call. Writes that
-don't go to Metrc, such as <code>/v2/tag-lists</code>, have no ID, so name them by path.</p>
+don't go to Metrc, such as <code>/v2/smart-lists</code>, have no ID, so name them by path.</p>
 <h2 id="finding-endpoints">Finding endpoints<a class="headerlink" href="#finding-endpoints" title="Permanent link">&para;</a></h2>
 <p>From the command line:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>t3api<span class="w"> </span>endpoints<span class="w">                          </span><span class="c1"># everything</span>
@@ -1419,7 +1419,7 @@ the spec:</p>
 <code>params=</code>.</p>
 <h2 id="calling-any-endpoint">Calling any endpoint<a class="headerlink" href="#calling-any-endpoint" title="Permanent link">&para;</a></h2>
 <p><code>client.request()</code> is the general form behind <code>get()</code>, <code>post()</code> and the rest:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"/v2/tag-lists/</span><span class="si">{tag_list_id}</span><span class="s2">/entries"</span><span class="p">,</span> <span class="n">tag_list_id</span><span class="o">=</span><span class="s2">"abc123"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">client</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"/v2/saved-reports/</span><span class="si">{public_id}</span><span class="s2">/schedule"</span><span class="p">,</span> <span class="n">public_id</span><span class="o">=</span><span class="s2">"abc123"</span><span class="p">)</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">client</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"/v2/saved-reports"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"pageSize"</span><span class="p">:</span> <span class="mi">50</span><span class="p">})</span>
 </code></pre></div>
 <p>It returns parsed JSON for JSON responses, <code>bytes</code> for anything else (PDFs,

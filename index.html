@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Secret-key auth, collection loading, reports and tag lists for the T3 API">
+        <meta name="description" content="Secret-key auth, collection loading, reports and Smart Lists for the T3 API">
       
       
       
@@ -571,14 +571,14 @@
   
   
     <li class="md-nav__item">
-      <a href="guide/reports-and-tag-lists/" class="md-nav__link">
+      <a href="guide/reports-and-smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Reports and tag lists
+    Reports and Smart Lists
   
 
     
@@ -909,14 +909,14 @@
   
   
     <li class="md-nav__item">
-      <a href="reference/tag-lists/" class="md-nav__link">
+      <a href="reference/smart-lists/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Tag lists
+    Smart Lists
   
 
     
@@ -1144,7 +1144,7 @@
 <a href="https://api.trackandtrace.tools/v2/docs">T3 API</a> (Track &amp; Trace Tools), which
 serves Metrc cannabis-compliance data. It handles login and secret keys, loads
 whole collections, sends writes safely, downloads server-side reports and
-builds tag lists, so a script can go from <code>import</code> to data in three lines.</p>
+builds Smart Lists, so a script can go from <code>import</code> to data in three lines.</p>
 <div class="admonition note">
 <p class="admonition-title">2.0 is a rewrite</p>
 <p>2.0 doesn't share an API with 1.x. If you have 1.x scripts, see
@@ -1205,10 +1205,10 @@ dicts exactly as the API returns them. See <a href="guide/collections/">Collecti
 <p><strong>Safe writes.</strong> Writes that reach Metrc are a dry run unless you pass
 <code>submit=True</code>. <code>client.bulk()</code> validates every row before sending any of them,
 and writes are never retried after a server error. See <a href="guide/writes/">Writes</a>.</p>
-<p><strong>Server-side reports and tag lists.</strong> <code>client.report()</code> downloads any report
-endpoint (83 today) as CSV, XLSX or JSON. <code>client.tag_lists</code> turns a column of
+<p><strong>Server-side reports and Smart Lists.</strong> <code>client.report()</code> downloads any report
+endpoint (83 today) as CSV, XLSX or JSON. <code>client.smart_lists</code> turns a column of
 tag labels into the packages they stand for. See
-<a href="guide/reports-and-tag-lists/">Reports and tag lists</a>.</p>
+<a href="guide/reports-and-smart-lists/">Reports and Smart Lists</a>.</p>
 <p><strong>Local helpers.</strong> Filter rows against a CSV, export to CSV or JSON, and browse
 rows in a terminal inspector. See <a href="guide/local-data/">Local data</a>.</p>
 <p><strong>A <code>t3api</code> command.</strong> Log in, manage keys and profiles, pull a collection to a
