@@ -56,6 +56,23 @@ These 2.2 names still work exactly as they did, and warn:
   `guide/reports-and-tag-lists/` to `guide/reports-and-smart-lists/`, and the
   reference page from `reference/tag-lists/` to `reference/smart-lists/`. The
   old URLs redirect to the new pages.
+- **Refreshed the bundled spec.**
+  - The spec publishes the list routes as `/v2/smart-lists/...` and no longer
+    lists `/v2/tag-lists/...`. `client.tag_lists` and `t3api tag-lists` still
+    call `/v2/tag-lists` and keep working, but a `/v2/tag-lists` path passed to
+    `client.get()`, `post()` or another spec-checked call raises
+    `UnknownEndpoint`. Use the `/v2/smart-lists` path instead.
+  - New `POST /v2/smart-lists/{smart_list_id}/move`. `client.smart_lists` has
+    no method for it yet; call it with `client.post()`.
+  - New Metrc write routes, each with its `inputs` and `source-packages`
+    lookups where the spec has them: `/v2/packages/pre-treat`,
+    `/v2/packages/report-adulterations`, `/v2/packages/change-external-ids`,
+    `/v2/processingjobs/create`, `/v2/processingjobs/adjust` and
+    `/v2/sales/daily/record`.
+  - New `/v2/transfers/templates/create/destinations` and `.../transporters`
+    lookups, and the `/v2/write-queue/...` routes.
+  - Endpoint kinds: 191 collection (+7), 151 object (+7), 92 metrc_write (+7),
+    83 report, 32 immediate_write (+4), 5 file, 138 other (+11).
 
 ## 2.2.0
 

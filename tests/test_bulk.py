@@ -300,20 +300,20 @@ def test_missing_license_raises_before_sending(client: T3Client, router: Router)
 
 def test_immediate_route_needs_confirm(client: T3Client, router: Router) -> None:
     with pytest.raises(ValueError, match="confirm=True"):
-        client.bulk("/v2/tag-lists/{tag_list_id}/scan", rows(1), tag_list_id="tl-1")
+        client.bulk("/v2/smart-lists/{smart_list_id}/scan", rows(1), smart_list_id="tl-1")
     assert router.calls == []
 
 
 def test_immediate_route_with_confirm_sends_each_row_once(client: T3Client, router: Router) -> None:
-    router.add("POST", "/v2/tag-lists/{tag_list_id}/scan", json={"scanned": 1})
+    router.add("POST", "/v2/smart-lists/{smart_list_id}/scan", json={"scanned": 1})
     payload = [{"handles": ["A"]}, {"handles": ["B"]}]
     result = client.bulk(
-        "/v2/tag-lists/{tag_list_id}/scan", payload, tag_list_id="tl 1", confirm=True, method="POST"
+        "/v2/smart-lists/{smart_list_id}/scan", payload, smart_list_id="tl 1", confirm=True, method="POST"
     )
     assert statuses(result) == ["submitted", "submitted"]
     assert result.submitted is True
     assert [json.loads(r.content) for r in router.calls] == payload
-    assert all(r.url.raw_path == b"/v2/tag-lists/tl%201/scan" for r in router.calls)
+    assert all(r.url.raw_path == b"/v2/smart-lists/tl%201/scan" for r in router.calls)
     assert all("submit" not in r.url.params for r in router.calls)
     assert result.rows[0].data == {"scanned": 1}
 
@@ -324,9 +324,9 @@ def test_immediate_route_failure_with_stop(client: T3Client, router: Router) -> 
             return httpx2.Response(422, json={"detail": "name taken"})
         return httpx2.Response(200, json={"id": "x"})
 
-    router.add("POST", "/v2/tag-lists", handler=handler)
+    router.add("POST", "/v2/smart-lists", handler=handler)
     result = client.bulk(
-        "/v2/tag-lists", [{"name": "ok"}, {"name": "bad"}, {"name": "later"}], confirm=True
+        "/v2/smart-lists", [{"name": "ok"}, {"name": "bad"}, {"name": "later"}], confirm=True
     )
     assert statuses(result) == ["submitted", "failed", "not_sent"]
     assert result.rows[1].message == "name taken"
@@ -489,7 +489,7 @@ def test_dynamic_validation_is_sent_on_every_request(client: T3Client, router: R
 
 def test_dynamic_on_a_route_without_it_raises_before_sending(client: T3Client, router: Router) -> None:
     with pytest.raises(ValueError, match="doesn't offer dynamic validation"):
-        client.bulk("/v2/tag-lists", [{"name": "x"}], confirm=True, dynamic=True)
+        client.bulk("/v2/smart-lists", [{"name": "x"}], confirm=True, dynamic=True)
     assert router.calls == []
 
 
@@ -600,11 +600,11 @@ def test_ask_names_the_sandbox(
 
 
 def test_ask_without_a_license_leaves_it_out(client: T3Client, router: Router, asked: Asked) -> None:
-    # /v2/tag-lists/{id}/scan takes no license; with no dry run it asks before sending.
-    router.add("POST", "/v2/tag-lists/{tag_list_id}/scan", json={"scanned": 1})
+    # /v2/smart-lists/{id}/scan takes no license; with no dry run it asks before sending.
+    router.add("POST", "/v2/smart-lists/{smart_list_id}/scan", json={"scanned": 1})
     asked.answer = True
-    result = client.bulk("/v2/tag-lists/{tag_list_id}/scan", [{"handles": ["A"]}], tag_list_id="tl", submit="ask")
-    assert asked.questions == [("Send 1 row(s) to POST /v2/tag-lists/{tag_list_id}/scan?", False)]
+    result = client.bulk("/v2/smart-lists/{smart_list_id}/scan", [{"handles": ["A"]}], smart_list_id="tl", submit="ask")
+    assert asked.questions == [("Send 1 row(s) to POST /v2/smart-lists/{smart_list_id}/scan?", False)]
     assert statuses(result) == ["submitted"]
 
 
@@ -612,14 +612,14 @@ def test_ask_on_an_immediate_route_answered_no(
     client: T3Client, router: Router, asked: Asked, capsys: pytest.CaptureFixture[str]
 ) -> None:
     asked.answer = False
-    result = client.bulk("/v2/tag-lists", [{"name": "x"}], submit="ask")
+    result = client.bulk("/v2/smart-lists", [{"name": "x"}], submit="ask")
     assert router.calls == []
     assert statuses(result) == ["not_sent"]
     assert "takes effect immediately" in capsys.readouterr().err
 
 
 def test_ask_on_an_immediate_route_with_no_rows(client: T3Client, router: Router, asked: Asked) -> None:
-    client.bulk("/v2/tag-lists", [], submit="ask")
+    client.bulk("/v2/smart-lists", [], submit="ask")
     assert asked.questions == [] and router.calls == []
 
 
@@ -831,9 +831,9 @@ def test_an_error_on_an_immediate_route_writes_the_log(client: T3Client, router:
     def handler(request: httpx2.Request) -> httpx2.Response:
         raise httpx2.ReadTimeout("timed out", request=request)
 
-    router.add("POST", "/v2/tag-lists", handler=handler)
+    router.add("POST", "/v2/smart-lists", handler=handler)
     with pytest.raises(NetworkError):
-        client.bulk("/v2/tag-lists", [{"name": "a"}, {"name": "b"}], confirm=True, log_to=log)
+        client.bulk("/v2/smart-lists", [{"name": "a"}, {"name": "b"}], confirm=True, log_to=log)
     assert [status for _, status, _ in read_log(log)] == ["failed", "not_sent"]
 
 

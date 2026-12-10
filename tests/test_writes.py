@@ -147,9 +147,9 @@ def test_write_form_data_and_timeout(client: T3Client, router: Router) -> None:
 
 
 def test_immediate_write_takes_effect(client: T3Client, router: Router, caplog: pytest.LogCaptureFixture) -> None:
-    router.add("POST", "/v2/tag-lists", json={"id": "tl-1", "name": "Room A"})
+    router.add("POST", "/v2/smart-lists", json={"id": "tl-1", "name": "Room A"})
     with caplog.at_level(logging.INFO, logger="t3api_utils"):
-        result = client.post("/v2/tag-lists", json={"name": "Room A", "licenseNumber": "LIC-1"})
+        result = client.post("/v2/smart-lists", json={"name": "Room A", "licenseNumber": "LIC-1"})
     assert result.dry_run is False
     assert result.message is None
     assert result.data == {"id": "tl-1", "name": "Room A"}
@@ -160,7 +160,7 @@ def test_immediate_write_takes_effect(client: T3Client, router: Router, caplog: 
 @pytest.mark.parametrize("submit", [True, False])
 def test_immediate_write_rejects_submit(client: T3Client, router: Router, submit: bool) -> None:
     with pytest.raises(ValueError, match="takes effect immediately"):
-        client.post("/v2/tag-lists", json={"name": "x"}, submit=submit)
+        client.post("/v2/smart-lists", json={"name": "x"}, submit=submit)
     assert router.calls == []
 
 
@@ -183,11 +183,11 @@ def test_put(client: T3Client, router: Router) -> None:
 
 
 def test_patch(client: T3Client, router: Router) -> None:
-    router.add("PATCH", "/v2/tag-lists/{tag_list_id}", json={"id": "tl-1", "name": "New"})
-    result = client.patch("/v2/tag-lists/tl-1", json={"name": "New"})
+    router.add("PATCH", "/v2/smart-lists/{smart_list_id}", json={"id": "tl-1", "name": "New"})
+    result = client.patch("/v2/smart-lists/tl-1", json={"name": "New"})
     assert result.data == {"id": "tl-1", "name": "New"}
     assert router.calls[0].method == "PATCH"
-    assert router.calls[0].url.path == "/v2/tag-lists/tl-1"
+    assert router.calls[0].url.path == "/v2/smart-lists/tl-1"
 
 
 def test_delete_without_body(client: T3Client, router: Router) -> None:
@@ -201,8 +201,8 @@ def test_delete_without_body(client: T3Client, router: Router) -> None:
 
 
 def test_delete_with_json_body(client: T3Client, router: Router) -> None:
-    router.add("DELETE", "/v2/tag-lists/{tag_list_id}/entries", json={"deleted": 1})
-    result = client.delete("/v2/tag-lists/{tag_list_id}/entries", tag_list_id="tl-1", json={"handles": ["A"]})
+    router.add("DELETE", "/v2/smart-lists/{smart_list_id}/entries", json={"deleted": 1})
+    result = client.delete("/v2/smart-lists/{smart_list_id}/entries", smart_list_id="tl-1", json={"handles": ["A"]})
     assert result.data == {"deleted": 1}
     assert body_of(router.calls[0]) == {"handles": ["A"]}
 
@@ -293,6 +293,6 @@ def test_dynamic_on_other_methods(client: T3Client, router: Router, method: str,
 
 
 def test_dynamic_on_a_route_without_it_raises(client: T3Client, router: Router) -> None:
-    with pytest.raises(ValueError, match=r"POST /v2/tag-lists doesn't offer dynamic validation"):
-        client.post("/v2/tag-lists", json={"name": "x"}, dynamic=True)
+    with pytest.raises(ValueError, match=r"POST /v2/smart-lists doesn't offer dynamic validation"):
+        client.post("/v2/smart-lists", json={"name": "x"}, dynamic=True)
     assert router.calls == []

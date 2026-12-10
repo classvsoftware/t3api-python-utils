@@ -60,10 +60,10 @@ def only(reg: Registry) -> Endpoint:
         ("METRC_ACTIVE_ITEMS", "GET", "object", "/v2/items/{object_id}", "object"),
         ("ITEMS_REPORT", "GET", None, "/v2/items/report", "report"),
         ("/v2/items/discontinue", "POST", None, "/v2/items/discontinue", "metrc_write"),
-        ("/v2/tag-lists", "POST", None, "/v2/tag-lists", "immediate_write"),
-        ("/v2/tag-lists", "GET", None, "/v2/tag-lists", "other"),
-        ("/v2/tag-lists/{tag_list_id}/resolve", "GET", None, "/v2/tag-lists/{tag_list_id}/resolve", "other"),
-        ("/v2/tag-lists/{tag_list_id}/entries", "GET", None, "/v2/tag-lists/{tag_list_id}/entries", "other"),
+        ("/v2/smart-lists", "POST", None, "/v2/smart-lists", "immediate_write"),
+        ("/v2/smart-lists", "GET", None, "/v2/smart-lists", "other"),
+        ("/v2/smart-lists/{smart_list_id}/resolve", "GET", None, "/v2/smart-lists/{smart_list_id}/resolve", "other"),
+        ("/v2/smart-lists/{smart_list_id}/entries", "GET", None, "/v2/smart-lists/{smart_list_id}/entries", "other"),
         ("METRC_DISCONTINUE_ITEM", "POST", None, "/v2/items/discontinue", "metrc_write"),
         ("/v2/licenses", "GET", None, "/v2/licenses", "other"),
         ("/v2/auth/whoami", "GET", None, "/v2/auth/whoami", "other"),
@@ -121,8 +121,8 @@ def test_bundled_concrete_paths_match_templates(bundled: Registry) -> None:
     obj = bundled.endpoint("/v2/items/123")
     assert obj.path == "/v2/items/{object_id}"
     assert obj.kind == "object"
-    resolve = bundled.endpoint("/v2/tag-lists/77/resolve")
-    assert resolve.path == "/v2/tag-lists/{tag_list_id}/resolve"
+    resolve = bundled.endpoint("/v2/smart-lists/77/resolve")
+    assert resolve.path == "/v2/smart-lists/{smart_list_id}/resolve"
     # A literal path wins over a template that would also match it.
     assert bundled.endpoint("/v2/items/discontinue").path == "/v2/items/discontinue"
 
@@ -717,7 +717,7 @@ def test_check_params_bundled(bundled: Registry) -> None:
         ("/v2/strains/create", "POST", "array"),
         ("/v2/items/discontinue", "POST", "object"),
         ("/v2/transfers/void", "POST", "object"),
-        ("/v2/tag-lists", "POST", "object"),
+        ("/v2/smart-lists", "POST", "object"),
         ("/v2/items/images/file", "POST", None),  # multipart
         ("/v2/auth/logout", "POST", None),  # no body
         ("/v2/items", "GET", None),

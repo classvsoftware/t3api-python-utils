@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx2
 import pytest
+import typer.rich_utils
 from typer.testing import CliRunner, Result
 
 from t3api_utils import _console, _http
@@ -59,6 +60,9 @@ def cli_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("COLUMNS", "200")
     for name in ("FORCE_COLOR", "TTY_COMPATIBLE"):
         monkeypatch.delenv(name, raising=False)
+    # Typer reads GITHUB_ACTIONS / FORCE_COLOR / PY_COLORS once, at import, and
+    # then colors --help output, so CI would see ANSI codes inside option names.
+    monkeypatch.setattr(typer.rich_utils, "FORCE_TERMINAL", None)
     yield
     logger.handlers[:] = handlers
     logger.setLevel(level)
